@@ -732,6 +732,25 @@ class CommandRegistrar:
             raise ValueError(f"Output path {candidate!r} escapes directory {base!r}")
 
     @staticmethod
+    def _refuse_symlinked_project_dir(project_root: Path, directory: Path) -> None:
+        """Refuse a project agent directory that is a symlink or sits below one.
+
+        A linked skills or commands directory would send writes and deletes
+        outside the project. Directories outside the project, such as
+        ``~/.hermes/skills``, are not checked here.
+
+        Raises:
+            ValueError: If the directory or a parent below the project is a
+                symlink, or it resolves outside the project.
+        """
+        from .shared_infra import validate_safe_shared_directory
+
+        root = Path(os.path.abspath(project_root))
+        target = Path(os.path.abspath(directory))
+        if target.is_relative_to(root):
+            validate_safe_shared_directory(root, target)
+
+    @staticmethod
     def _is_safe_command_name(name: str) -> bool:
         """Reject names that could escape the commands directory via path traversal."""
         if os.path.sep in name or "/" in name or "\\" in name:
@@ -891,6 +910,7 @@ class CommandRegistrar:
                 raise ValueError(
                     "resource_hashes is required when registering commands with skill resources"
                 )
+        self._refuse_symlinked_project_dir(project_root, commands_dir)
         commands_dir.mkdir(parents=True, exist_ok=True)
 
         registered = []
@@ -1692,6 +1712,10 @@ class CommandRegistrar:
                     names_to_clean.append(cmd_name)
 
                 for target_dir in dirs_to_clean:
+                    try:
+                        self._refuse_symlinked_project_dir(project_root, target_dir)
+                    except ValueError:
+                        continue
                     for name in names_to_clean:
                         cmd_file = (
                             target_dir / f"{name}{agent_config['extension']}"

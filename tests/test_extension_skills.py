@@ -3931,6 +3931,44 @@ def test_remove_resource_symlinks_are_safe(project_dir, temp_dir, replacement):
     assert (outside / "r.md").read_text() == "untouched"
 
 
+def test_symlinked_skills_dir_outside_project_gets_no_writes(project_dir, temp_dir):
+    """Under the default policy a skills folder linked outside the project is refused.
+
+    Install registers no skill there, and remove deletes nothing there.
+    """
+    if not _can_create_symlink(temp_dir):
+        pytest.skip("Current platform/user cannot create symlinks")
+    _create_init_options(project_dir, ai="claude", ai_skills=True)
+    outside = temp_dir / "outside-skills"
+    outside.mkdir()
+    (project_dir / ".claude").mkdir()
+    try:
+        (project_dir / ".claude/skills").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Directory symlinks unavailable")
+    ext = _create_extension_dir(temp_dir)
+    data = yaml.safe_load((ext / "extension.yml").read_text())
+    data["provides"]["commands"][0]["resources"] = ["references/r.md"]
+    (ext / "extension.yml").write_text(yaml.safe_dump(data))
+    (ext / "references").mkdir()
+    (ext / "references/r.md").write_text("package")
+    manager = ExtensionManager(project_dir)
+
+    manager.install_from_directory(ext, "0.1.0")
+
+    assert list(outside.iterdir()) == []
+    assert "claude" not in manager.registry.get("test-ext")["registered_commands"]
+
+    user_skill = outside / "speckit-test-ext-hello/SKILL.md"
+    user_skill.parent.mkdir()
+    user_skill.write_text("user skill")
+    manager.registry.update("test-ext", {"registered_commands": {"claude": ["speckit.test-ext.hello"]}})
+
+    manager.remove("test-ext")
+
+    assert user_skill.read_text() == "user skill"
+
+
 def test_remove_home_resource_outside_configured_skills_dir_is_preserved(project_dir, temp_dir, monkeypatch):
     home = temp_dir / "home"
     home.mkdir()
