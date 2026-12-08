@@ -24,9 +24,10 @@ specify workflow add speckit
 specify workflow run speckit --input spec="Build a kanban board"
 ```
 
-The bundled SDD workflow runs specify, plan, tasks, and implement, with review
-gates after specification and planning. On an interactive terminal a gate asks
-for a verdict; otherwise it pauses. Review the output and resume the same run:
+The bundled SDD workflow runs specify, plan, tasks, a fresh-context review, and
+implement, with review gates after specification, planning, and the review. On
+an interactive terminal a gate asks for a verdict; otherwise it pauses. Review
+the output and resume the same run:
 
 ```bash
 specify workflow status <run_id>
@@ -40,11 +41,13 @@ corresponding verdict input after reviewing the output:
 | --- | --- | --- |
 | `speckit` | `review-spec` | `speckit_review_spec_verdict` |
 | `speckit` | `review-plan` | `speckit_review_plan_verdict` |
+| `speckit` | `review-findings` | `speckit_review_findings_verdict` |
 | `bugfix` | `review-assessment` | `bug_review_assessment_verdict` |
 
 ```bash
 specify workflow resume <sdd_run_id> --input speckit_review_spec_verdict=approve
 specify workflow resume <sdd_run_id> --input speckit_review_plan_verdict=approve
+specify workflow resume <sdd_run_id> --input speckit_review_findings_verdict=approve
 specify workflow resume <bugfix_run_id> --input bug_review_assessment_verdict=approve
 ```
 

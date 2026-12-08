@@ -34,25 +34,35 @@ def bundled_review(monkeypatch, project_dir):
     from specify_cli.workflows.engine import WorkflowDefinition, WorkflowEngine
     from specify_cli.workflows.step import gate as gate_module
     from specify_cli.workflows.step.command import CommandStep
+    from specify_cli.workflows.step.shell import ShellStep
+
+    # Reviews that come before each gate and must be approved on a TTY.
+    earlier_reviews = {"review-plan": 1, "review-findings": 2}
 
     def start(workflow_id: str, gate_id: str):
         commands: list[str] = []
-        tty = gate_id == "review-plan"
+        pending = earlier_reviews.get(gate_id, 0)
 
         def execute_command(self, config, context):
             commands.append(config["command"])
             return StepResult(status=StepStatus.COMPLETED)
 
+        def execute_shell(self, config, context):
+            # The speckit run-info and feature steps call the CLI; stub their JSON.
+            data = {"created_at": "2026-01-01T00:00:00Z", "path": "specs/001-test"}
+            return StepResult(status=StepStatus.COMPLETED, output={"data": data})
+
         def approve_previous_review(message, options):
-            nonlocal tty
-            assert tty
-            tty = False
+            nonlocal pending
+            assert pending
+            pending -= 1
             return "approve"
 
         monkeypatch.setattr(CommandStep, "execute", execute_command)
+        monkeypatch.setattr(ShellStep, "execute", execute_shell)
         monkeypatch.setattr(
             gate_module, "sys",
-            SimpleNamespace(stdin=SimpleNamespace(isatty=lambda: tty)),
+            SimpleNamespace(stdin=SimpleNamespace(isatty=lambda: pending > 0)),
         )
         monkeypatch.setattr(
             gate_module.GateStep, "_prompt", staticmethod(approve_previous_review)
