@@ -911,6 +911,9 @@ class CommandRegistrar:
                     "resource_hashes is required when registering commands with skill resources"
                 )
         self._refuse_symlinked_project_dir(project_root, commands_dir)
+        if agent_name == "copilot":
+            # Check before the first write so a refusal leaves no orphan outputs.
+            self._refuse_symlinked_project_dir(project_root, project_root / ".github" / "prompts")
         commands_dir.mkdir(parents=True, exist_ok=True)
 
         registered = []
@@ -1313,6 +1316,7 @@ class CommandRegistrar:
                 f"Invalid Copilot prompt name {cmd_name!r}: {name_reason}"
             )
         prompts_dir = project_root / ".github" / "prompts"
+        CommandRegistrar._refuse_symlinked_project_dir(project_root, prompts_dir)
         prompts_dir.mkdir(parents=True, exist_ok=True)
         prompt_file = prompts_dir / f"{cmd_name}.prompt.md"
         CommandRegistrar._ensure_inside(prompt_file, prompts_dir)
@@ -1745,6 +1749,10 @@ class CommandRegistrar:
                     prompt_file = (
                         project_root / ".github" / "prompts" / f"{cmd_name}.prompt.md"
                     )
+                    try:
+                        self._refuse_symlinked_project_dir(project_root, prompt_file.parent)
+                    except ValueError:
+                        continue
                     if prompt_file.exists():
                         from .integrations._file_changes import after_file_change, before_file_change
 

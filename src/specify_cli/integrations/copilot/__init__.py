@@ -765,12 +765,20 @@ class CopilotIntegration(IntegrationBase):
         # Write .vscode/settings.json. Private mode skips this shared editor file.
         settings_src = self._vscode_settings_path()
         if settings_src and settings_src.is_file() and not manifest.private:
-            dst_settings = project_root / ".vscode" / "settings.json"
+            try:
+                # Refuses a symlinked .vscode. A linked settings.json is the
+                # user's own file and is only merged into, never created.
+                dst_settings = manifest.file_path(".vscode/settings.json", allow_symlink=True)
+            except ValueError as exc:
+                import logging
+
+                logging.getLogger(__name__).warning("Skipping VS Code settings: %s", exc)
+                return created
             if dst_settings.exists():
                 # Merge into existing — don't track since we can't safely
                 # remove the user's settings file on uninstall.
                 self._merge_vscode_settings(settings_src, dst_settings)
-            else:
+            elif not dst_settings.is_symlink():
                 from .._file_changes import changing_file
 
                 with changing_file(dst_settings):

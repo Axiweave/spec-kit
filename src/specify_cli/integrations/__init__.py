@@ -180,6 +180,18 @@ class IntegrationValidationError(IntegrationCatalogError):
     """Validation error for catalog config or catalog management operations."""
 
 
+def _refuse_symlinked_write(root: Path, path: Path) -> None:
+    """Refuse a write to *path* through a symlinked file or parent below *root*."""
+    from ..shared_infra import validate_safe_shared_directory
+
+    try:
+        validate_safe_shared_directory(root, path.parent)
+    except ValueError as exc:
+        raise IntegrationValidationError(str(exc)) from None
+    if path.is_symlink():
+        raise IntegrationValidationError(f"Refusing to write through symlink: {path}")
+
+
 class IntegrationDescriptorError(Exception):
     """Raised when an integration.yml descriptor is invalid."""
 
@@ -384,6 +396,8 @@ class IntegrationCatalog(CatalogStackBase):
                 )
 
             try:
+                _refuse_symlinked_write(self.project_root, cache_file)
+                _refuse_symlinked_write(self.project_root, cache_meta)
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(json.dumps(catalog_data, indent=2), encoding="utf-8")
                 cache_meta.write_text(
@@ -396,7 +410,7 @@ class IntegrationCatalog(CatalogStackBase):
                     ),
                     encoding="utf-8",
                 )
-            except OSError:
+            except (OSError, IntegrationValidationError):
                 pass  # Cache is best-effort; proceed with fetched data
             return catalog_data
 
@@ -676,6 +690,7 @@ class IntegrationCatalog(CatalogStackBase):
         )
         data["catalogs"] = catalogs
 
+        _refuse_symlinked_write(self.project_root, config_path)
         config_path.parent.mkdir(parents=True, exist_ok=True)
         with open(config_path, "w", encoding="utf-8") as f:
             yaml.dump(
@@ -787,6 +802,7 @@ class IntegrationCatalog(CatalogStackBase):
 
         if any(_is_removable_catalog_entry(item) for item in catalogs):
             data["catalogs"] = catalogs
+            _refuse_symlinked_write(self.project_root, config_path)
             with open(config_path, "w", encoding="utf-8") as f:
                 yaml.dump(
                     data,

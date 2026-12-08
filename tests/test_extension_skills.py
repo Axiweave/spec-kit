@@ -3969,6 +3969,35 @@ def test_symlinked_skills_dir_outside_project_gets_no_writes(project_dir, temp_d
     assert user_skill.read_text() == "user skill"
 
 
+def test_symlinked_copilot_prompts_dir_outside_project_gets_no_writes(project_dir, temp_dir):
+    """Under the default policy a linked .github/prompts receives no companion prompt."""
+    if not _can_create_symlink(temp_dir):
+        pytest.skip("Current platform/user cannot create symlinks")
+    _create_init_options(project_dir, ai="copilot", ai_skills=False)
+    (project_dir / ".github/agents").mkdir(parents=True)
+    outside = temp_dir / "outside-prompts"
+    outside.mkdir()
+    try:
+        (project_dir / ".github/prompts").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Directory symlinks unavailable")
+    manager = ExtensionManager(project_dir)
+
+    manager.install_from_directory(_create_extension_dir(temp_dir), "0.1.0")
+
+    assert list(outside.iterdir()) == []
+    assert list((project_dir / ".github/agents").iterdir()) == []
+    assert "copilot" not in manager.registry.get("test-ext")["registered_commands"]
+
+    user_prompt = outside / "speckit.test-ext.hello.prompt.md"
+    user_prompt.write_text("user prompt")
+    manager.registry.update("test-ext", {"registered_commands": {"copilot": ["speckit.test-ext.hello"]}})
+
+    manager.remove("test-ext")
+
+    assert user_prompt.read_text() == "user prompt"
+
+
 def test_remove_home_resource_outside_configured_skills_dir_is_preserved(project_dir, temp_dir, monkeypatch):
     home = temp_dir / "home"
     home.mkdir()
