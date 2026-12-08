@@ -336,6 +336,21 @@ class TestExtensionManifest:
 
             assert _load_core_command_names() == _FALLBACK_CORE_COMMAND_NAMES
 
+    def test_fallback_core_command_names_match_bundled_templates(self):
+        """The fallback must name every core command that ships.
+
+        Without a wheel bundle or source tree, ``_load_core_command_names``
+        returns this set. A missing name lets an extension claim that core
+        command namespace or shadow the core command with an alias. Audit,
+        merge, roadmap, and todo were once missing.
+        """
+        from specify_cli.extensions import _FALLBACK_CORE_COMMAND_NAMES
+
+        commands_dir = Path(__file__).resolve().parent.parent / "templates" / "commands"
+        shipped = {path.stem for path in commands_dir.glob("*.md") if path.is_file()}
+
+        assert _FALLBACK_CORE_COMMAND_NAMES == shipped
+
     def test_missing_required_field(self, temp_dir):
         """Test manifest missing required field."""
         import yaml
