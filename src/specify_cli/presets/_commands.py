@@ -130,7 +130,7 @@ def _install_preset(
                 **install_options,
             )
             console.print(
-                f"[green]✓[/green] Preset '{manifest.name}' v{manifest.version} installed (priority {priority})"
+                f"[green]✓[/green] Preset '{_escape_markup(str(manifest.name))}' v{_escape_markup(str(manifest.version))} installed (priority {priority})"
             )
 
         elif from_url:
@@ -246,7 +246,7 @@ def _install_preset(
                 )
 
             console.print(
-                f"[green]✓[/green] Preset '{manifest.name}' v{manifest.version} installed (priority {priority})"
+                f"[green]✓[/green] Preset '{_escape_markup(str(manifest.name))}' v{_escape_markup(str(manifest.version))} installed (priority {priority})"
             )
 
         elif preset_id:
@@ -259,7 +259,7 @@ def _install_preset(
                     **install_options,
                 )
                 console.print(
-                    f"[green]✓[/green] Preset '{manifest.name}' v{manifest.version} installed (priority {priority})"
+                    f"[green]✓[/green] Preset '{_escape_markup(str(manifest.name))}' v{_escape_markup(str(manifest.version))} installed (priority {priority})"
                 )
             else:
                 catalog = PresetCatalog(project_root)
@@ -307,7 +307,7 @@ def _install_preset(
                                 **install_options,
                             )
                             console.print(
-                                f"[green]✓[/green] Preset '{manifest.name}' v{manifest.version} installed (priority {priority})"
+                                f"[green]✓[/green] Preset '{_escape_markup(str(manifest.name))}' v{_escape_markup(str(manifest.version))} installed (priority {priority})"
                             )
                             _warn_unmet_extension_dependencies(manager, manifest)
                             return
@@ -335,7 +335,7 @@ def _install_preset(
                     raise typer.Exit(1)
 
                 console.print(
-                    f"Installing preset [cyan]{pack_info.get('name', preset_id)}[/cyan]..."
+                    f"Installing preset [cyan]{_escape_markup(str(pack_info.get('name', preset_id)))}[/cyan]..."
                 )
 
                 try:
@@ -359,7 +359,7 @@ def _install_preset(
                         },
                     )
                     console.print(
-                        f"[green]✓[/green] Preset '{manifest.name}' v{manifest.version} installed (priority {priority})"
+                        f"[green]✓[/green] Preset '{_escape_markup(str(manifest.name))}' v{_escape_markup(str(manifest.version))} installed (priority {priority})"
                     )
                 finally:
                     if "archive_path" in locals() and archive_path.exists():

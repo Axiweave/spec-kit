@@ -240,7 +240,7 @@ def _refresh_core_assets(
             if relative.startswith(".specify/scripts/bash/") and relative.endswith(".sh")
             and relative not in preserved
         }
-        ensure_executable_scripts(repository, script_paths=scripts)
+        ensure_executable_scripts(repository, files=scripts)
         if os.name != "nt":
             for script in scripts:
                 if not os.access(script, os.X_OK):

@@ -176,6 +176,27 @@ def parse_integration_options_or_exit(integration: Any, raw_options: str) -> dic
         raise typer.Exit(1) from exc
 
 
+def preflight_setup_or_exit(
+    integration: Any,
+    project_root: Path,
+    parsed_options: dict[str, Any] | None,
+    script_type: str,
+    action: str,
+) -> None:
+    """Run ``integration.preflight_setup()`` and exit before any write on refusal."""
+    try:
+        integration.preflight_setup(
+            project_root, parsed_options, script_type=script_type
+        )
+    except (ValueError, OSError) as exc:
+        console.print(
+            f"[red]Error:[/red] Cannot {action} integration "
+            f"'{escape(integration.key)}': {escape(_cli_error_detail(exc))}"
+        )
+        console.print("No files were changed.")
+        raise typer.Exit(1) from exc
+
+
 def resolve_integration_options_or_exit(
     integration: Any,
     state: dict[str, Any],
@@ -351,6 +372,7 @@ def register_extensions_for_agent(
     *,
     continuing: str,
     force: bool = False,
+    overwrite_modified: bool = False,
 ) -> None:
     """Register all enabled extensions' commands/skills for ``agent_key``.
 
@@ -376,7 +398,9 @@ def register_extensions_for_agent(
     _best_effort_extension_op(
         project_root,
         agent_key,
-        lambda mgr, key: mgr.register_enabled_extensions_for_agent(key, force=force),
+        lambda mgr, key: mgr.register_enabled_extensions_for_agent(
+            key, force=force, overwrite_modified=overwrite_modified
+        ),
         phase="register extension artifacts for",
         continuing=continuing,
     )
@@ -387,17 +411,18 @@ def _unregister_extensions_for_agent(
     agent_key: str,
     *,
     continuing: str,
+    preserve_modified: bool = False,
 ) -> None:
     """Best-effort removal of ``agent_key``'s extension artifacts.
 
     Used by ``switch`` when uninstalling the previous integration so its
     extension command/skill files don't linger as orphans in the old agent's
-    directory.
+    directory. Unforced switches preserve edited native skill resources (#5366).
     """
     _best_effort_extension_op(
         project_root,
         agent_key,
-        lambda mgr, key: mgr.unregister_agent_artifacts(key),
+        lambda mgr, key: mgr.unregister_agent_artifacts(key, preserve_modified=preserve_modified),
         phase="clean up extension artifacts for",
         continuing=continuing,
     )
@@ -435,36 +460,100 @@ def register_presets_for_agent(
         )
 
 
+def snapshot_manifest_before_registration(
+    project_root: Path, agent_key: str,
+) -> tuple[Any, set[str]]:
+    """Snapshot an installed manifest's unmodified files before rescaffolding (#5078).
+
+    Same rules as ``check_modified()``, applied one file at a time after
+    ``record_existing()``'s path check, so no file outside the project is
+    read. A path that fails the check or can't be read counts as modified,
+    with a warning: its hash isn't refreshed after registration.
+    """
+    try:
+        from .manifest import IntegrationManifest, sha256_file
+
+        manifest = IntegrationManifest.load(agent_key, project_root)
+        unmodified: set[str] = set()
+        for rel, expected_hash in manifest.files.items():
+            # RuntimeError is a symlink loop in Path.resolve() before 3.13.
+            try:
+                abs_path = manifest.file_path(rel)
+                if not abs_path.exists() or (
+                    abs_path.is_file() and sha256_file(abs_path) == expected_hash
+                ):
+                    unmodified.add(rel)
+            except (OSError, RuntimeError, ValueError) as file_err:
+                from .. import print_cli_warning
+
+                print_cli_warning(
+                    "snapshot manifest hash for",
+                    "file",
+                    rel,
+                    file_err,
+                    continuing="Its hash won't be refreshed after registration.",
+                )
+        return manifest, unmodified
+    except FileNotFoundError:
+        return None, set()
+    except Exception as manifest_err:  # noqa: BLE001 - manifest refresh is best-effort
+        from .. import print_cli_warning
+
+        print_cli_warning(
+            "snapshot manifest hashes for",
+            "integration",
+            agent_key,
+            manifest_err,
+            continuing="Continuing without refreshing manifest hashes.",
+        )
+        return None, set()
+
+
 def _resync_manifest_after_registration(
     new_manifest: Any,
     agent_key: str,
     *,
     continuing: str,
+    unmodified_files: set[str] | None = None,
 ) -> None:
     """Refresh tracked-file hashes after extensions/presets re-registration.
 
     ``register_extensions_for_agent`` / ``register_presets_for_agent`` run
     after ``new_manifest`` is saved and can overwrite files it already
     tracks (e.g. a preset overriding a core command rendered as a skill).
-    Nothing else touches the project between the manifest save and these
-    calls, so any tracked file whose bytes now differ was changed by our own
-    registration step, not by the user — re-hash it and persist the refresh
-    so ``check_modified()`` doesn't misreport a legitimate override as
-    tampering (see #4696).
+    For ``upgrade`` (#4696) and a new-target ``switch`` (#5078), nothing else
+    touches the project between the manifest save and these calls, so any
+    tracked file whose bytes now differ was changed by registration. Re-hash
+    it so ``check_modified()`` doesn't misreport a legitimate override.
+
+    ``use`` and installed-target ``switch`` reuse an older manifest (#5078).
+    They must pass ``unmodified_files`` from before registration; only those
+    files whose bytes changed are refreshed, preserving earlier user edits.
+    A new-target ``switch`` passes every tracked file, so files registration
+    didn't change keep their recovered markers.
 
     Best-effort: registration itself is best-effort, so a failure here must
     not abort the surrounding upgrade/use/switch transaction.
     """
     try:
+        from .manifest import sha256_file
+
         changed = False
-        for rel in new_manifest.files:
+        for rel, expected_hash in new_manifest.files.items():
+            if unmodified_files is not None and rel not in unmodified_files:
+                continue
             try:
                 abs_path = new_manifest.file_path(rel)
                 if abs_path.is_symlink() or not abs_path.is_file():
                     continue
+                # Only re-hash bytes registration changed: record_existing()
+                # also clears a file's recovered marker. ``file_path`` already
+                # checked the path the way record_existing() does.
+                if unmodified_files is not None and sha256_file(abs_path) == expected_hash:
+                    continue
                 new_manifest.record_existing(rel)
                 changed = True
-            except (ValueError, OSError) as file_err:
+            except (ValueError, OSError, RuntimeError) as file_err:
                 from .. import print_cli_warning
 
                 print_cli_warning(

@@ -51,7 +51,7 @@ specify extension add archive --from https://github.com/stn1slv/spec-kit-archive
 /speckit.archive.run <feature-dir>
 ```
 
-> The command ID is `speckit.archive.run`. Invoke it with the syntax your integration uses, for example `/speckit.archive.run`, `/speckit-archive-run`, `$speckit-archive-run` or `/skill:speckit-archive-run`. Spec Kit's [Command Invocation](https://github.com/github/spec-kit/blob/main/docs/reference/integrations.md#command-invocation) reference lists which integration uses which form.
+> The command ID is `speckit.archive.run`. Invoke it with the syntax your integration uses, for example `/speckit.archive.run`, `/speckit-archive-run`, `$speckit-archive-run` or `/skill:speckit-archive-run`. Spec Kit's [Command Invocation](https://github.com/github/spec-kit/blob/main/docs/integrations/cli.md#command-invocation) reference lists which integration uses which form.
 
 **One feature per run.** There is no batch or range mode: `specs/001 thru specs/008` and `specs/00*` are rejected. Archive several features by running the command once per feature, in ascending order, so each run builds on the previous one.
 

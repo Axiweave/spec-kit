@@ -54,8 +54,8 @@ function Get-HighestNumberFromSpecs {
     param([string]$SpecsDir)
 
     [long]$highest = 0
-    if (Test-Path $SpecsDir) {
-        Get-ChildItem -Path $SpecsDir -Directory | ForEach-Object {
+    if (Test-Path -LiteralPath $SpecsDir) {
+        Get-ChildItem -LiteralPath $SpecsDir -Directory | ForEach-Object {
             # Match sequential prefixes (>=3 digits), but skip timestamp dirs.
             if ($_.Name -match '^(\d{3,})-' -and $_.Name -notmatch '^\d{8}-\d{6}-') {
                 [long]$num = 0
@@ -151,7 +151,7 @@ if (-not $Timestamp -and -not $hasNumber) {
     $Timestamp = (Get-FeatureNumberingMode -Storage $storage) -ceq 'timestamp'
 }
 
-Set-Location $repoRoot
+Set-Location -LiteralPath $repoRoot
 
 $specsDir = Resolve-StoragePath $storage 'specs'
 if (-not $DryRun) {
@@ -298,7 +298,7 @@ $featureDir = Resolve-StoragePath $storage (Join-Path $specsDir $branchName)
 $specFile = Resolve-StoragePath $storage (Join-Path $featureDir 'spec.md')
 
 if (-not $DryRun) {
-    $needsSpec = -not (Test-Path -PathType Leaf $specFile)
+    $needsSpec = -not (Test-Path -LiteralPath $specFile -PathType Leaf)
     $content = $null
     if ($needsSpec) {
         $content = Resolve-TemplateContent -TemplateName 'spec-template' -RepoRoot $repoRoot
@@ -358,6 +358,10 @@ if (-not $DryRun) {
 
     if ($needsSpec) {
         if ($null -ne $content) {
+            # Fill the literal [DATE] placeholder with today's local date (#4335).
+            # String.Replace is ordinal and literal (no regex, no expansion).
+            $today = (Get-Date).ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
+            $content = $content.Replace('[DATE]', $today)
             $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
             [System.IO.File]::WriteAllText($specFile, $content, $utf8NoBom)
         } else {
@@ -392,7 +396,7 @@ if ($Json) {
     if ($DryRun) {
         $obj | Add-Member -NotePropertyName 'DRY_RUN' -NotePropertyValue $true
     }
-    $obj | ConvertTo-Json -Compress
+    $obj | ConvertTo-AsciiJson
 } else {
     Write-Output "FEATURE_NAME: $branchName"
     Write-Output "SPEC_FILE: $specFile"

@@ -12,7 +12,7 @@ from ..workspace import feature_selection_mode, resolve_project
 
 _FEATURE_COMMANDS = frozenset({
     "speckit.analyze", "speckit.checklist", "speckit.clarify", "speckit.converge",
-    "speckit.implement", "speckit.plan", "speckit.review", "speckit.tasks", "speckit.taskstoissues",
+    "speckit.implement", "speckit.plan", "speckit.review", "speckit.tasks",
 })
 
 

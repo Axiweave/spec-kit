@@ -177,10 +177,18 @@ def test_clone_restores_all_package_types_and_preserves_custom_overrides(
 ):
     """Conservation: explicit package restoration preserves shared edits and history."""
     import socket
+    import ssl
     import sys
+    from datetime import datetime, timedelta, timezone
     from functools import partial
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from ipaddress import ip_address
     from threading import Thread
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
 
     repo, workspace, _ = external_project
     for role in ("AUTHOR", "COMMITTER"):
@@ -232,10 +240,32 @@ def test_clone_restores_all_package_types_and_preserves_custom_overrides(
     put(step, "__init__.py", "def restored():\n    return 'step restored'\n")
     put(step, "helper.py", "print('original step helper')\n")
 
+    # Catalog sources must use HTTPS, also on loopback (#5355): serve a self-signed loopback certificate.
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+    now = datetime.now(timezone.utc)
+    certificate = (
+        x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
+        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1)).not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address("127.0.0.1"))]), critical=False)
+        .sign(key, hashes.SHA256())
+    )
+    cert_path, key_path = tmp_path / "loopback-cert.pem", tmp_path / "loopback-key.pem"
+    cert_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    key_path.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+    ))
+    monkeypatch.setenv("SSL_CERT_FILE", str(cert_path))
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(sources)))
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert_path, key_path)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    base = f"http://127.0.0.1:{server.server_port}"
+    base = f"https://127.0.0.1:{server.server_port}"
     put(sources, "catalog.json", json.dumps({"steps": {"clone-step": {
         "name": "Clone Step", "version": "1.0.0",
         "url": f"{base}/step/step.yml", "init_url": f"{base}/step/__init__.py",

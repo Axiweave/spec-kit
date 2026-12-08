@@ -41,6 +41,7 @@ console = Console(highlight=False)
 # never contaminate stdout (which carries machine-readable ``--json`` payloads).
 err_console = Console(stderr=True, highlight=False)
 
+
 class StepTracker:
     """Track and render hierarchical steps without emojis, similar to Claude Code tree output.
     Supports live auto-refresh via an attached refresh callback.

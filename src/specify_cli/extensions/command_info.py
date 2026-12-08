@@ -165,12 +165,12 @@ def _print_extension_info(ext_info: dict, manager):
 
     # Header
     verified_badge = " [green]✓ Verified[/green]" if ext_info.get("verified") else ""
-    _commands.console.print(f"\n[bold]{_escape_markup(str(ext_info['name']))}[/bold] (v{_escape_markup(str(ext_info['version']))}){verified_badge}")
+    _commands.console.print(f"\n[bold]{_escape_markup(str(ext_info.get('name', ext_info['id'])))}[/bold] (v{_escape_markup(str(ext_info.get('version', 'unknown')))}){verified_badge}")
     _commands.console.print(f"ID: {_escape_markup(str(ext_info['id']))}")
     _commands.console.print()
 
     # Description
-    _commands.console.print(f"{_escape_markup(str(ext_info['description']))}")
+    _commands.console.print(f"{_escape_markup(str(ext_info.get('description', '')))}")
     _commands.console.print()
 
     # Author and License
@@ -241,7 +241,8 @@ def _print_extension_info(ext_info: dict, manager):
         # Same untrusted-value/Rich-markup hazard as `downloads` above, in the
         # same joined string.
         stats.append(f"Stars: {_escape_markup(str(stars))}")
-    if stats:
+    # Community catalog zeroes are placeholders, not measured usage.
+    if stats and not (downloads == 0 and stars == 0):
         _commands.console.print(f"[bold]Statistics:[/bold] {' | '.join(stats)}")
         _commands.console.print()
 

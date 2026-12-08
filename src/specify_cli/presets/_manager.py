@@ -14,6 +14,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
 from ..download_security import safe_extract_archive
 from ..init_options import is_ai_skills_enabled, resolve_active_agent_for_registration
+from .._install_ignore import load_install_ignore
 from .._utils import version_satisfies
 from ..extensions import REINSTALL_COMMAND, normalize_priority
 from ..workspace import workspace_root_for
@@ -543,6 +544,9 @@ class PresetManager(_PresetCommandMethods, _PresetSkillMethods):
                 f"Preset '{manifest.id}' is already installed. "
                 f"Use 'specify preset remove {manifest.id}' first."
             )
+        # Validate before remove() changes registry/agent artifacts or deleting
+        # an unregistered destination left behind by an earlier installation.
+        ignore_fn = load_install_ignore(source_dir, ".presetignore", PresetValidationError)
 
         def _staging_hint() -> str:
             if custom_payload_staging_dir is None:
@@ -565,7 +569,6 @@ class PresetManager(_PresetCommandMethods, _PresetSkillMethods):
                     f"Could not restore preserved content for '{rel_label}': "
                     f"{exc}.{_staging_hint()}"
                 ) from exc
-
         before_file_change(dest_dir, removal=True)
         try:
             if installed:
@@ -593,7 +596,7 @@ class PresetManager(_PresetCommandMethods, _PresetSkillMethods):
             if dest_dir.exists():
                 shutil.rmtree(dest_dir)
             try:
-                shutil.copytree(source_dir, dest_dir)
+                shutil.copytree(source_dir, dest_dir, ignore=ignore_fn)
             except BaseException:
                 # copytree failed — dest_dir may be absent or only partially
                 # created. Write the preserved custom/edited payload back now

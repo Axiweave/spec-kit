@@ -94,7 +94,7 @@ if ($Json) {
         TASKS          = $tasks
         AVAILABLE_DOCS = @($docs)
     }
-    Write-Output ($payload | ConvertTo-Json -Compress)
+    Write-Output ([PSCustomObject]$payload | ConvertTo-AsciiJson)
 } else {
     Write-Output "FEATURE_DIR:$featureDir"
     Write-Output "TASKS:$tasks"
@@ -103,3 +103,5 @@ if ($Json) {
         Write-Output "  [OK] $d"
     }
 }
+
+exit 0

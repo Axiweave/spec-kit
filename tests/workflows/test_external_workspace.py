@@ -112,6 +112,21 @@ def test_workflow_install_and_enablement_belong_to_workspace(external_project, t
     assert not (repository / ".specify/workflows").exists()
 
 
+def test_mcp_workflow_list_reads_the_workspace_registry(external_project, tmp_path):
+    from specify_cli.workflows import mcp_list
+
+    repository, workspace = external_project
+    source = write_workflow(tmp_path / "incoming/workflow.yml")
+    added = CliRunner().invoke(app, ["workflow", "add", str(source), "--dev"], catch_exceptions=False)
+    assert added.exit_code == 0, added.output
+
+    response = mcp_list.create_workflow_list_tool(launch_directory=repository)()
+
+    assert response.is_error is False, response.structured_content
+    assert [item["id"] for item in response.structured_content["items"]] == ["external-check"]
+    assert not (repository / ".specify/workflows").exists()
+
+
 @pytest.mark.parametrize("source_kind", ["installed-id", "direct-file"])
 def test_external_run_status_and_resume_keep_shell_cwd_in_repository(
     external_project, source_kind

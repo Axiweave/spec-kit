@@ -28,6 +28,27 @@ class TestExtensionInfoRendering:
     """Rendering tests for ``specify extension info``."""
 
     @pytest.mark.parametrize(
+        ("downloads", "stars", "expected"),
+        [(0, 0, False), (12, 3, True)],
+    )
+    def test_info_omits_unmeasured_statistics(
+        self, capsys, downloads, stars, expected
+    ):
+        from specify_cli.extensions._commands import _print_extension_info
+
+        manager = MagicMock()
+        manager.registry.is_installed.return_value = False
+        ext_info = {
+            "id": "example", "name": "Example", "version": "1.0.0",
+            "description": "Example extension", "_catalog_name": "community",
+            "downloads": downloads, "stars": stars,
+        }
+        _print_extension_info(ext_info, manager)
+        output = capsys.readouterr().out
+        assert ("Statistics:" in output) is expected
+        assert ("Downloads:" in output) is expected
+
+    @pytest.mark.parametrize(
         "downloads",
         [
             "1500",          # plain string: crashed the ``:,`` format
@@ -66,6 +87,17 @@ class TestExtensionInfoRendering:
 
 class TestExtensionInfoCLI:
     """CLI tests for ``specify extension info``."""
+
+    def test_info_shows_incomplete_catalog_entry(self, incomplete_catalog_entry):
+        result = CliRunner().invoke(app, ["extension", "info", "example"])
+
+        assert result.exit_code == 0, result.output
+        assert incomplete_catalog_entry in result.output
+        assert "ID: example" in result.output
+
+        healthy = CliRunner().invoke(app, ["extension", "info", "healthy"])
+        assert healthy.exit_code == 0, healthy.output
+        assert "Healthy (v2.0.0)" in healthy.output
 
     def test_info_discovery_only_shows_candidate_archive_url(self, tmp_path):
         """For a discovery-only entry that carries a ``download_url``, ``info``

@@ -12,12 +12,13 @@ import hashlib
 import json
 import os
 import tempfile
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from ..workspace import is_private, workspace_root_for
-from ._file_changes import after_file_change, before_file_change
+from ._file_changes import after_file_change, atomic_write_bytes, before_file_change
 
 OWNERSHIP_MODES = frozenset({"whole", "partial", "shared"})
 
@@ -56,6 +57,25 @@ def validate_rel_path(rel: Path, root: Path, *, resolve_root: bool = True) -> Pa
             f"the project root {root_resolved}"
         ) from None
     return resolved
+
+
+def validate_record_path(rel: Path, root: Path) -> Path:
+    """Reject noncanonical and symlinked lexical paths before resolution."""
+    if rel.is_absolute() or ".." in rel.parts:
+        validate_rel_path(rel, root)
+        raise ValueError(
+            f"Manifest paths must be canonical; '..' segments are not "
+            f"allowed (got {rel})"
+        )
+    current = root
+    for part in rel.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError(
+                f"Refusing to record symlinked manifest path: {rel} "
+                f"(symlinked at {current.relative_to(root).as_posix()})"
+            )
+    return validate_rel_path(rel, root)
 
 
 def manifest_path_label(root: Path, path: Path) -> str:
@@ -301,12 +321,19 @@ class IntegrationManifest:
     # -- Recording files --------------------------------------------------
 
     def record_file(
-        self, rel_path: str | Path, content: bytes | str, *, ownership: str = "whole",
+        self,
+        rel_path: str | Path,
+        content: bytes | str,
+        *,
+        ownership: str = "whole",
+        mode: int | None = None,
     ) -> Path:
         """Write *content* under its asset root and record its relative key and hash.
 
         Creates parent directories as needed.  Returns the absolute path
-        of the written file.
+        of the written file.  With ``mode`` the file is created with those
+        permission bits (narrowed by the process umask) instead of the default
+        project-file mode, and replaces any existing file atomically.
         If the path was previously marked as recovered via
         ``record_existing(recovered=True)``, the recovered marker is
         cleared because the bytes are now produced, not merely observed.
@@ -322,7 +349,10 @@ class IntegrationManifest:
 
         if isinstance(content, str):
             content = content.encode("utf-8")
-        abs_path.write_bytes(content)
+        if mode is None:
+            abs_path.write_bytes(content)
+        else:
+            atomic_write_bytes(abs_path, content, mode)
 
         normalized = rel.as_posix()
         self._files[normalized] = hashlib.sha256(content).hexdigest()
@@ -484,6 +514,7 @@ class IntegrationManifest:
         *,
         force: bool = False,
         remove_manifest: bool = True,
+        stop_dirs: Iterable[Path] = (),
     ) -> tuple[list[Path], list[Path]]:
         """Remove tracked files whose hash still matches.
 
@@ -495,6 +526,9 @@ class IntegrationManifest:
                 *partial* cleanups (e.g. the upgrade stale-file pass, which
                 builds a throwaway manifest over a subset of files) so the
                 real, freshly-saved manifest for the same key is not destroyed.
+            stop_dirs:       Directories at which empty-parent pruning stops
+                (in addition to ``project_root``), so callers can keep
+                configured root directories such as ``.claude/skills`` intact.
 
         Returns:
             ``(removed, skipped)`` — absolute paths.
@@ -502,6 +536,7 @@ class IntegrationManifest:
         resolver = self
         if project_root is not None and project_root.resolve() != self.project_root:
             resolver = IntegrationManifest(self.key, project_root)
+        stop_set = {Path(d).resolve(strict=False) for d in stop_dirs}
         removed: list[Path] = []
         skipped: list[Path] = []
 
@@ -554,9 +589,9 @@ class IntegrationManifest:
                 continue
             removed.append(path)
             after_file_change(path)
-            # Clean up empty parent directories up to project root
+            # Clean up empty parent directories up to project root or stop_dirs
             parent = path.parent
-            while parent != root:
+            while parent != root and parent not in stop_set:
                 try:
                     _ensure_safe_manifest_removal(root, parent)
                     parent.rmdir()  # only succeeds if empty

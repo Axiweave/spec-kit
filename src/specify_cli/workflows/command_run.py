@@ -20,7 +20,6 @@ def workflow_run(
 ):
     """Run a workflow from an installed ID or local YAML path."""
     from ..integrations.installer import IntegrationInstallError
-    from . import load_custom_steps
     from .engine import WorkflowEngine
 
     source_path = cli.Path(source).expanduser()
@@ -30,10 +29,10 @@ def workflow_run(
 
     project = cli._resolve_workflow_project(allow_standalone=is_file_source)
     project_root = project.workspace_root
+    cli._load_project_workflow_plugins_or_exit(project_root, json_output=json_output)
     try:
+        engine = WorkflowEngine(project.repository_root)
         with cli._stdout_to_stderr_when(json_output):
-            load_custom_steps(project_root)
-            engine = WorkflowEngine(project.repository_root)
             engine._load_integrations()
     except (IntegrationInstallError, OSError) as exc:
         cli._fail_integration_load(exc, json_output=json_output)
@@ -105,9 +104,13 @@ def workflow_run(
 
     if not json_output:
         cli.console.print(
-            f"\n[bold cyan]Running workflow:[/bold cyan] {definition.name} ({definition.id})"
+            f"\n[bold cyan]Running workflow:[/bold cyan] "
+            f"{cli._escape_markup(definition.name)} "
+            f"({cli._escape_markup(definition.id)})"
         )
-        cli.console.print(f"[dim]Version: {definition.version}[/dim]\n")
+        cli.console.print(
+            f"[dim]Version: {cli._escape_markup(definition.version)}[/dim]\n"
+        )
 
     try:
         with cli._stdout_to_stderr_when(json_output):
@@ -141,9 +144,11 @@ def workflow_run(
     except OSError as exc:
         cli._fail_workflow_execution(exc, json_output=json_output, state=engine._execution_state.get())
     except ValueError as exc:
+        cli._fail_recorded_run(exc, json_output=json_output, state=engine._execution_state.get())
         err.print(f"[red]Error:[/red] {cli._escape_markup(str(exc))}")
         raise cli.typer.Exit(1)
     except Exception as exc:
+        cli._fail_recorded_run(exc, json_output=json_output, state=engine._execution_state.get())
         err.print(f"[red]Workflow failed:[/red] {cli._escape_markup(str(exc))}")
         raise cli.typer.Exit(1)
 

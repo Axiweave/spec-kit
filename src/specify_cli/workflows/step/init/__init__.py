@@ -236,6 +236,7 @@ class InitStep(StepBase):
                     or f"specify init exited with code {exit_code}."
                 ),
             )
+
         return StepResult(status=StepStatus.COMPLETED, output=output)
 
     @staticmethod

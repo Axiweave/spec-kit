@@ -20,16 +20,17 @@ def workflow_resume(
 ):
     """Resume a paused or failed workflow run."""
     from ..integrations.installer import IntegrationInstallError
-    from . import load_custom_steps
     from ._execution import CheckpointError
     from .engine import RunState, WorkflowEngine
 
     project = cli._resolve_workflow_project()
     project_root = project.workspace_root
+    cli._load_project_workflow_plugins_or_exit(
+        project_root, json_output=json_output, run_id=run_id
+    )
     try:
+        engine = WorkflowEngine(project.repository_root)
         with cli._stdout_to_stderr_when(json_output):
-            load_custom_steps(project_root)
-            engine = WorkflowEngine(project.repository_root)
             engine._load_integrations()
     except (IntegrationInstallError, OSError) as exc:
         cli._fail_integration_load(exc, json_output=json_output, run_id=run_id)
@@ -111,9 +112,15 @@ def workflow_resume(
             exc, json_output=json_output, state=engine._execution_state.get(), resume=True,
         )
     except ValueError as exc:
+        cli._fail_recorded_run(
+            exc, json_output=json_output, state=engine._execution_state.get(), resume=True,
+        )
         err.print(f"[red]Error:[/red] {cli._escape_markup(str(exc))}")
         raise cli.typer.Exit(1)
     except Exception as exc:
+        cli._fail_recorded_run(
+            exc, json_output=json_output, state=engine._execution_state.get(), resume=True,
+        )
         err.print(f"[red]Resume failed:[/red] {cli._escape_markup(str(exc))}")
         raise cli.typer.Exit(1)
 

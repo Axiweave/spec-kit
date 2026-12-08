@@ -7,11 +7,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .workspace import confined, workspace_root_for
-
+from .file_helper import FileHelper, FileHelperError, SymlinkDeniedError
+from .workspace import workspace_root_for
 
 INTEGRATION_JSON = ".specify/integration.json"
 INTEGRATION_STATE_SCHEMA = 1
+_SYMLINK_STATE_ERROR = (
+    f"Refusing symlinked integration state at {INTEGRATION_JSON}. "
+    "Replace linked entries in this path with a real directory or regular file; "
+    "allow_symlinks does not apply to integration state."
+)
 
 
 @dataclass(frozen=True)
@@ -38,9 +43,17 @@ def _read_integration_json_data(
     """
     try:
         workspace = workspace_root_for(project_root)
-        path = confined(workspace, INTEGRATION_JSON)
     except (OSError, ValueError, RuntimeError) as exc:
         return None, IntegrationReadError(kind="os", detail=str(exc))
+    path = workspace / INTEGRATION_JSON
+    try:
+        files = FileHelper(workspace)
+    except FileNotFoundError:
+        return None, None
+    except (OSError, FileHelperError, RuntimeError) as exc:
+        return None, IntegrationReadError(
+            kind="os", detail=f"Cannot establish project root for {INTEGRATION_JSON}: {exc}"
+        )
     # Avoid Path.exists() / Path.is_file() as a pre-check: both return False
     # on some OSErrors (e.g. permission errors during stat), which would
     # silently treat an unreadable-but-present file as missing. Attempt the
@@ -48,7 +61,8 @@ def _read_integration_json_data(
     # other OSErrors (which become loud errors via the IntegrationReadError
     # path).
     try:
-        raw = path.read_text(encoding="utf-8")
+        with files:
+            raw = files.read_text(INTEGRATION_JSON, encoding="utf-8")
     except FileNotFoundError:
         return None, None
     except IsADirectoryError as exc:
@@ -58,10 +72,13 @@ def _read_integration_json_data(
         )
     except UnicodeDecodeError as exc:
         return None, IntegrationReadError(kind="decode", detail=str(exc))
-    except OSError as exc:
+    except SymlinkDeniedError:
+        return None, IntegrationReadError(kind="os", detail=_SYMLINK_STATE_ERROR)
+    except (OSError, FileHelperError) as exc:
         return None, IntegrationReadError(kind="os", detail=str(exc))
     try:
-        data = json.loads(raw)
+        # Ignore one leading UTF-8 BOM (for example files saved on Windows).
+        data = json.loads(raw.removeprefix("\ufeff"))
     except json.JSONDecodeError as exc:
         return None, IntegrationReadError(kind="decode", detail=str(exc))
     if not isinstance(data, dict):
@@ -229,35 +246,50 @@ def write_integration_json(
     installed_integrations: list[str] | None = None,
     settings: dict[str, dict[str, Any]] | None = None,
 ) -> None:
-    """Write ``.specify/integration.json`` with legacy-compatible state."""
+    """Write legacy-compatible state beneath the project's trusted workspace root.
+
+    State reads and writes deny links below that root, independently of any
+    lifecycle transaction or operational symlink opt-in.
+    """
     workspace = workspace_root_for(project_root)
-    dest = confined(workspace, INTEGRATION_JSON)
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    with FileHelper(workspace) as files:
+        # Reject the full destination before an observer can snapshot its target.
+        try:
+            files.read_bytes(INTEGRATION_JSON)
+        except FileNotFoundError:
+            pass
+        except SymlinkDeniedError as exc:
+            raise SymlinkDeniedError(_SYMLINK_STATE_ERROR) from exc
+        dest = workspace / INTEGRATION_JSON
 
-    integration_key = clean_integration_key(integration_key)
-    installed = dedupe_integration_keys(installed_integrations or [])
-    if integration_key and integration_key not in installed:
-        installed.insert(0, integration_key)
-    if not integration_key and installed:
-        integration_key = installed[0]
+        integration_key = clean_integration_key(integration_key)
+        installed = dedupe_integration_keys(installed_integrations or [])
+        if integration_key and integration_key not in installed:
+            installed.insert(0, integration_key)
+        if not integration_key and installed:
+            integration_key = installed[0]
 
-    normalized_settings = normalize_integration_settings(settings or {})
-    normalized_settings = {
-        key: normalized_settings[key] for key in installed if key in normalized_settings
-    }
+        normalized_settings = normalize_integration_settings(settings or {})
+        normalized_settings = {
+            key: normalized_settings[key] for key in installed if key in normalized_settings
+        }
 
-    data: dict[str, Any] = {
-        "version": version,
-        "integration_state_schema": INTEGRATION_STATE_SCHEMA,
-        "installed_integrations": installed,
-        "integration_settings": normalized_settings,
-    }
-    if integration_key:
-        data["integration"] = integration_key
-        data["default_integration"] = integration_key
+        data: dict[str, Any] = {
+            "version": version,
+            "integration_state_schema": INTEGRATION_STATE_SCHEMA,
+            "installed_integrations": installed,
+            "integration_settings": normalized_settings,
+        }
+        if integration_key:
+            data["integration"] = integration_key
+            data["default_integration"] = integration_key
 
-    from .integrations._file_changes import after_file_change, before_file_change
+        from .integrations._file_changes import after_file_change, before_file_change
 
-    before_file_change(dest)
-    dest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    after_file_change(dest)
+        try:
+            before_file_change(dest)
+            files.mkdir(".specify", exist_ok=True)
+            files.overwrite_text(INTEGRATION_JSON, json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            after_file_change(dest)
+        except SymlinkDeniedError as exc:
+            raise SymlinkDeniedError(_SYMLINK_STATE_ERROR) from exc

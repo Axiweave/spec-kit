@@ -20,7 +20,7 @@ from ..integration_state import (
 )
 from ._commands import integration_app
 from ._lifecycle import external_lifecycle, lifecycle_owns_rollback, lifecycle_success
-from .helpers import _cli_error_detail, _cli_phase_label, _get_speckit_version, read_integration_json, _refresh_init_options_speckit_version, refuse_tracked_install_or_exit, _remove_integration_json, resolve_integration_options_or_exit, _resolve_script_type, update_init_options_for_integration, save_integration_json
+from .helpers import _cli_error_detail, _cli_phase_label, _get_speckit_version, preflight_setup_or_exit, read_integration_json, _refresh_init_options_speckit_version, refuse_tracked_install_or_exit, _remove_integration_json, resolve_integration_options_or_exit, _resolve_script_type, update_init_options_for_integration, save_integration_json
 
 
 @integration_app.command("install")
@@ -130,6 +130,9 @@ def integration_install(
     refuse_tracked_install_or_exit(
         project_root, integration, script_type=selected_script,
         raw_options=raw_options, parsed_options=parsed_options,
+    )
+    preflight_setup_or_exit(
+        integration, project_root, parsed_options, selected_script, "install"
     )
 
     # Ensure shared infrastructure is present (safe to run unconditionally;
