@@ -34,6 +34,7 @@ For a new feature or a later change requiring implementation:
 2. Run `/speckit.plan` or revise `plan.md` to define the implementation approach.
 3. Run `/speckit.tasks` or revise `tasks.md` to derive the work breakdown.
    Run `/speckit.analyze` before implementation to catch cross-artifact gaps.
+   Then run `/speckit.review` for a fresh-context review before `/speckit.implement`.
 4. Run `/speckit.implement` and review the resulting code and artifact diffs.
 5. Run `/speckit.converge` to assess implementation against the spec, plan, and
    tasks, governed by the constitution. If it appends tasks for remaining gaps,

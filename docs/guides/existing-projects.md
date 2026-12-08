@@ -81,7 +81,8 @@ Continue through the normal workflow:
 2. Run `/speckit.plan` and verify that the proposed design reuses the existing
    architecture, dependencies, and test conventions.
 3. Run `/speckit.tasks`, then `/speckit.analyze` to check consistency before
-   implementation.
+   implementation. Then run `/speckit.review` for a fresh-context review before
+   `/speckit.implement`.
 4. Run `/speckit.implement` and review code and artifact changes together.
 5. Run `/speckit.converge` to find remaining gaps. If it adds tasks, repeat
    implementation and convergence until the feature is complete.
