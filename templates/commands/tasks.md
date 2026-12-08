@@ -5,6 +5,10 @@ handoffs:
     agent: speckit.analyze
     prompt: Run a project analysis for consistency
     send: true
+  - label: Review With Fresh Context
+    agent: speckit.review
+    prompt: Review the spec, plan, and tasks with fresh-context reviewers
+    send: true
   - label: Implement Project
     agent: speckit.implement
     prompt: Start the implementation in phases

@@ -143,6 +143,7 @@ After initialization, you should see the following commands available in your co
 - `/speckit.tasks` - Break down into actionable tasks
 - `/speckit.implement` - Execute implementation tasks
 - `/speckit.analyze` - Validate cross-artifact consistency
+- `/speckit.review` - Review spec, plan, and tasks with fresh-context reviewers
 - `/speckit.clarify` - Identify and resolve ambiguities
 - `/speckit.checklist` - Generate quality checklists
 - `/speckit.constitution` - Create or update project principles

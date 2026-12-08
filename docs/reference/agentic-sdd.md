@@ -12,7 +12,7 @@ independent of the SDD process.
 > Commands are written in `/speckit.*` form throughout this page. GitHub Copilot's default skills mode uses `/speckit-*`; some other agents use `$speckit-*` (e.g. Codex, ZCode) or `/skill:speckit-*` (e.g. Kimi). See [Command invocation](integrations.md#command-invocation).
 
 ```text
-/speckit.constitution -> /speckit.specify -> /speckit.clarify -> /speckit.plan -> /speckit.checklist -> /speckit.tasks -> /speckit.analyze -> /speckit.implement -> /speckit.converge
+/speckit.constitution -> /speckit.specify -> /speckit.clarify -> /speckit.plan -> /speckit.checklist -> /speckit.tasks -> /speckit.analyze -> /speckit.review -> /speckit.implement -> /speckit.converge
 ```
 
 Each command stops when it is done. It names the next command, but it does not start it, so you type each step. The mandatory hooks of a command still run.
@@ -35,6 +35,7 @@ skills by default.
 | `/speckit.taskstoissues` | `speckit-taskstoissues` | **Deprecated core command**; use the `github` extension for GitHub issues |
 | `/speckit.clarify` | `speckit-clarify` | Resolve ambiguity before planning (optional quality gate; formerly `/quizme`) |
 | `/speckit.analyze` | `speckit-analyze` | Check artifact consistency after tasks and before implementation (optional quality gate) |
+| `/speckit.review` | `speckit-review` | Review the spec, plan, and tasks with fresh-context reviewers (optional quality gate) |
 | `/speckit.checklist` | `speckit-checklist` | Generate requirements-quality checklists (optional quality gate) |
 | `/speckit.todo` | `speckit-todo` | List unfinished features with their stage, blockers, and next step |
 | `/speckit.roadmap` | `speckit-roadmap` | Split a large piece of work into a roadmap of sub-features |
@@ -276,6 +277,51 @@ The report gives these findings:
 A valid back-reference path has the form `specs/<name>/roadmap.md`. A valid Sub-spec starts with `specs/`, is relative, and has no `..` or empty segment. The report never reads a file at a path from a cell.
 
 With local storage, parallel worktrees can change neighboring rows of the same roadmap. The merge then can give a conflict. Resolve the conflict by hand, then run `/speckit.todo` to check the roadmap.
+
+## `/speckit.review`
+
+Reviews one feature with two reviewers in fresh subagents. These reviewers never saw the conversation that wrote the documents. The comprehension reviewer gets only `spec.md`. It restates the proposal and the existing system in its own words first, and then reports each gap. The readiness reviewer gets `plan.md`, `tasks.md`, and the files that they cite. It checks that no design choice is left to the implementer, and that each task names exact files, clear steps, and tests.
+
+```text
+/speckit.review
+```
+
+The input can name the feature. The command uses it only to find the feature and never gives it to a reviewer. It needs `spec.md`. When the agent cannot start a subagent without the conversation, the command stops and gives no findings. A review in the same context is not a fresh review. Run the command in an agent that can start a fresh subagent.
+
+Each reviewer gets a status:
+
+| Status | Meaning |
+| --- | --- |
+| `completed` | The reviewer answered in the expected format |
+| `not run` | The reviewer failed two times. The report gives the reason. It never counts as a reviewer with zero findings |
+| `skipped` | The readiness reviewer did not apply, because `plan.md` or `tasks.md` is missing |
+
+The review is `complete` only when each reviewer that applies is `completed`. Otherwise it is `incomplete`.
+
+The command gives each finding exactly one category:
+
+| Category | Use it when | The entry gives |
+| --- | --- | --- |
+| CONTEST | The finding is wrong, and evidence that the reviewer could read proves it | The file and location, or the decision in a reviewed document |
+| ESCALATE | The finding is wrong, but the evidence is outside every file that the reviewer could read | The fact that the evidence is outside, and a question to you |
+| PROPOSE FIX | The finding is valid | The file and the exact text change |
+| DECLINE | The finding is LOW | Nothing more. It records the finding without a fix |
+
+The agent often wrote the documents under review. These rules stop it from defending them:
+
+1. A contest must be checkable. "This was intentional" is not evidence. Without evidence that the reviewer could read, the finding gets ESCALATE or PROPOSE FIX.
+2. The agent does not add context only to satisfy a reviewer. It adds context when a human reader needs it. If only a zero-context reader needs it, the finding gets ESCALATE.
+3. The agent does not contest a comprehension gap. If a fresh reader could not follow the document, the document is missing context.
+4. The agent does not change a severity. To dispute a severity, it contests the finding and states the reason.
+5. The agent wrote the document under review. A wish to contest is not evidence that the reviewer is wrong.
+
+The command never declines a finding of `MEDIUM` or higher.
+
+The command is read-only. It changes no file and runs no hooks. It proposes fixes but does not apply them. Each run is one round. After you edit the documents, run `/speckit.review` again for a new review.
+
+`/speckit.analyze` checks the consistency of the artifacts in the context of the author. `/speckit.review` gets readers without that context. In `/speckit.analyze`, the user, not the author, decides which edits to apply, so no author contest happens there. Use both before implementation.
+
+The `speckit` workflow runs the command in the `fresh-review` step after tasks. It then waits at the `review-findings` gate. Approve to continue to implement. Reject to stop the workflow.
 
 ## `/speckit.audit`
 

@@ -37,7 +37,7 @@ starting either path.
 4. `/speckit-implement`
 5. `/speckit-converge`
 
-**Full path** — for production features, adding `/speckit-clarify`, `/speckit-checklist`, and `/speckit-analyze` as quality gates:
+**Full path** — for production features, adding `/speckit-clarify`, `/speckit-checklist`, `/speckit-analyze`, and `/speckit-review` as quality gates:
 
 1. `/speckit-constitution` (once per project)
 2. `/speckit-specify`
@@ -46,8 +46,9 @@ starting either path.
 5. `/speckit-checklist`
 6. `/speckit-tasks`
 7. `/speckit-analyze`
-8. `/speckit-implement`
-9. `/speckit-converge`
+8. `/speckit-review`
+9. `/speckit-implement`
+10. `/speckit-converge`
 
 ### Install Specify
 
@@ -134,7 +135,7 @@ Generates an actionable, dependency-ordered `tasks.md` from the design artifacts
 
 ### Step 7: `/speckit-analyze` — check consistency
 
-Reports conflicts, gaps, and ambiguities across `spec.md`, `plan.md`, and `tasks.md`. It's read-only — if it flags issues, fix them at the source and re-run before implementing.
+Reports conflicts, gaps, and ambiguities across `spec.md`, `plan.md`, and `tasks.md`. It's read-only — if it flags issues, fix them at the source and re-run before implementing. Then run `/speckit-review` for a second opinion from reviewers that did not write the artifacts.
 
 ```text
 /speckit-analyze

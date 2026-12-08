@@ -45,6 +45,7 @@ _HOOK_COMMAND_NOTE = (
 
 _CORE_COMMAND_TEMPLATE_ORDER = (
     "analyze",
+    "review",
     "clarify",
     "constitution",
     "implement",

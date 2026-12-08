@@ -68,6 +68,7 @@ _FALLBACK_CORE_COMMAND_NAMES = frozenset(
         "converge",
         "implement",
         "plan",
+        "review",
         "specify",
         "tasks",
         "taskstoissues",

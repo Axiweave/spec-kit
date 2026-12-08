@@ -646,9 +646,9 @@ schema_version: "1.0"
 workflow:
   id: "speckit"
   name: "Full SDD Cycle"
-  version: "1.0.1"
+  version: "1.1.0"
   author: "GitHub"
-  description: "Runs specify → plan → tasks → implement with review gates"
+  description: "Runs specify → plan → tasks → review → implement with review gates"
 
 requires:
   speckit_version: ">=0.8.5"
@@ -701,6 +701,16 @@ steps:
     input:
       args: "{{ inputs.spec }}"
 
+  - id: fresh-review
+    command: speckit.review
+    integration: "{{ inputs.integration }}"
+
+  - id: review-findings
+    type: gate
+    message: "Read the fresh-context review before implementation."
+    options: [approve, reject]
+    on_reject: abort
+
   - id: implement
     command: speckit.implement
     integration: "{{ inputs.integration }}"
@@ -718,7 +728,10 @@ flowchart TB
     C --> D{"review-plan<br/>(gate)"}
     D -- approve --> E["tasks<br/>(command)"]
     D -- reject --> X2["⏹ Abort"]
-    E --> F["implement<br/>(command)"]
+    E --> G["fresh-review<br/>(command)"]
+    G --> H{"review-findings<br/>(gate)"}
+    H -- approve --> F["implement<br/>(command)"]
+    H -- reject --> X3["⏹ Abort"]
 
     style A fill:#49a,color:#fff
     style B fill:#a94,color:#fff
@@ -726,8 +739,11 @@ flowchart TB
     style D fill:#a94,color:#fff
     style E fill:#49a,color:#fff
     style F fill:#49a,color:#fff
+    style G fill:#49a,color:#fff
+    style H fill:#a94,color:#fff
     style X1 fill:#999,color:#fff
     style X2 fill:#999,color:#fff
+    style X3 fill:#999,color:#fff
 ```
 
 Run it with:

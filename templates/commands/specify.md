@@ -8,6 +8,10 @@ handoffs:
     agent: speckit.clarify
     prompt: Clarify specification requirements
     send: true
+  - label: Review Spec With Fresh Context
+    agent: speckit.review
+    prompt: Review the spec with a fresh-context reader
+    send: true
 scripts:
   sh: scripts/bash/create-new-feature.sh --json
   ps: scripts/powershell/create-new-feature.ps1 -Json

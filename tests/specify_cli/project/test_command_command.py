@@ -320,7 +320,7 @@ def test_missing_context_fails_without_json_or_writes(tmp_path, monkeypatch, fau
     assert files_under(tmp_path) == before
 
 
-@pytest.mark.parametrize("name", ["speckit.plan", "speckit.specify"])
+@pytest.mark.parametrize("name", ["speckit.plan", "speckit.review", "speckit.specify"])
 def test_feature_command_refuses_a_feature_directory_that_does_not_exist(tmp_path, monkeypatch, name):
     repository, workspace, _ = external_project(tmp_path, "Gone")
     monkeypatch.chdir(repository)
@@ -329,7 +329,7 @@ def test_feature_command_refuses_a_feature_directory_that_does_not_exist(tmp_pat
 
     result = CliRunner().invoke(app, ["project", "command", name, "--json"])
 
-    if name == "speckit.plan":
+    if name != "speckit.specify":
         assert result.exit_code == 1
         assert result.stdout == ""
         assert str(workspace / "specs/009-gone") in result.stderr

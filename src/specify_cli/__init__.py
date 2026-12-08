@@ -388,6 +388,7 @@ SKILL_DESCRIPTIONS = {
     "implement": "Execute all tasks from the task breakdown to build the feature.",
     "converge": "Assess the codebase against spec.md, plan.md, and tasks.md and append remaining work as new tasks.",
     "analyze": "Perform cross-artifact consistency analysis across spec.md, plan.md, and tasks.md.",
+    "review": "Review spec.md, plan.md, and tasks.md with fresh-context reviewers that did not write them.",
     "clarify": "Structured clarification workflow for underspecified requirements.",
     "constitution": "Create or update project governing principles and development guidelines.",
     "checklist": "Generate custom quality checklists for validating requirements completeness and clarity.",
