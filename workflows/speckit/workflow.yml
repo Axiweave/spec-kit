@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "speckit"
   name: "Full SDD Cycle"
-  version: "1.1.0"
+  version: "1.1.1"
   author: "GitHub"
   description: "Runs specify → plan → tasks → review → implement with review gates"
 
@@ -43,6 +43,20 @@ steps:
     input:
       args: "{{ inputs.spec }}"
 
+  # Each step runs in a new agent session, and the default `context` feature
+  # selection keeps the new feature only in the specify session. Find the
+  # feature whose spec.md changed in this run, and pass it to each later
+  # command. The step fails when it finds no feature or more than one.
+  - id: run-info
+    type: shell
+    run: "specify workflow status {{ context.run_id }} --json"
+    output_format: json
+
+  - id: feature
+    type: shell
+    run: "specify feature created --since {{ steps.run-info.output.data.created_at }}"
+    output_format: json
+
   - id: review-spec
     type: gate
     message: "Review the generated spec before planning."
@@ -53,7 +67,7 @@ steps:
     command: speckit.plan
     integration: "{{ inputs.integration }}"
     input:
-      args: "{{ inputs.spec }}"
+      args: "{{ steps.feature.output.data.path }}"
 
   - id: review-plan
     type: gate
@@ -65,11 +79,13 @@ steps:
     command: speckit.tasks
     integration: "{{ inputs.integration }}"
     input:
-      args: "{{ inputs.spec }}"
+      args: "{{ steps.feature.output.data.path }}"
 
   - id: fresh-review
     command: speckit.review
     integration: "{{ inputs.integration }}"
+    input:
+      args: "{{ steps.feature.output.data.path }}"
 
   - id: review-findings
     type: gate
@@ -81,4 +97,4 @@ steps:
     command: speckit.implement
     integration: "{{ inputs.integration }}"
     input:
-      args: "{{ inputs.spec }}"
+      args: "{{ steps.feature.output.data.path }}"

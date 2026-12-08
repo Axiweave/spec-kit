@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import typer
 
-from . import command_list
+from . import command_created, command_list
 
-feature_app = typer.Typer(help="List the features of this project.", add_completion=False)
+feature_app = typer.Typer(help="List and find the features of this project.", add_completion=False)
 command_list.register(feature_app)
+command_created.register(feature_app)
 
 
 def register(app: typer.Typer) -> None:

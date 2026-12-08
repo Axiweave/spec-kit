@@ -68,9 +68,11 @@ class ShellStep(StepBase):
                 "stderr": proc.stderr,
             }
             if proc.returncode != 0:
+                # Name the cause: the last stderr line, e.g. a CLI's "Error: ..." line.
+                last = proc.stderr.strip().splitlines()[-1:]
                 return StepResult(
                     status=StepStatus.FAILED,
-                    error=f"Shell command exited with code {proc.returncode}.",
+                    error=f"Shell command exited with code {proc.returncode}." + "".join(f" {line}" for line in last),
                     output=output,
                 )
             if config.get("output_format") == "json":

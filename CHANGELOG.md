@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- The bundled `speckit` workflow (1.1.1) passes the new feature folder to `plan`, `tasks`, `fresh-review`, and `implement`. Each step runs in a new agent session, so with the default `context` feature selection these commands found no feature, refused, and exited 0. The workflow then went on. New `specify feature created --since <time>` prints the one feature whose `spec.md` changed since that time. The workflow fails at its `feature` step when it finds no feature or more than one. A failed `shell` step error now ends with the last stderr line.
 - Print each template path from `specify preset resolve` on one line, also when the output is not a terminal. Agents read this path, and a wrapped path was not readable.
 - Resolve `specify artifact list`, `info`, and `lookup` provenance from the external workspace. Installed extensions no longer break artifact listing in external projects.
 - Check `specify integration status` entries against the workspace or repository that owns them. Keep integration catalog configuration and cache in the workspace.

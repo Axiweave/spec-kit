@@ -709,6 +709,19 @@ The JSON document has these keys:
 
 With no roadmap and no back-reference, the three roadmap keys are `[]`, `[]`, and `null`. A back-reference to a roadmap that does not exist gives a `missing-entry` finding, also with no roadmap. The same files give byte-identical JSON. For the stages, blockers, and recommendation rules, see [`/speckit.todo`](agentic-sdd.md#speckittodo). For the roadmap rules, see [Roadmaps](agentic-sdd.md#roadmaps).
 
+## Find the Created Feature
+
+```bash
+specify feature created --since 2026-12-09T10:00:00+00:00
+```
+
+The command finds the one feature whose `spec.md` changed at or after the ISO 8601 time `--since`. It prints `{"path": "specs/<feature>"}` to stdout and writes nothing. The path is relative to the workspace. The bundled `speckit` workflow uses it after `specify`, with the run's `created_at` time, to pass the new feature to each later command.
+
+| Code | When |
+| --- | --- |
+| 0 | Exactly one feature matches |
+| 1 | No feature or more than one feature matches, the time is not valid, no project, or the specs root cannot be read. stderr gets `Error: <message>` |
+
 ## Naming Features with the Helper Scripts
 
 When calling the bundled `create-new-feature` helper scripts directly, generated

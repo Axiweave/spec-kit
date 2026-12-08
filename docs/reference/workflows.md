@@ -646,7 +646,7 @@ schema_version: "1.0"
 workflow:
   id: "speckit"
   name: "Full SDD Cycle"
-  version: "1.1.0"
+  version: "1.1.1"
   author: "GitHub"
   description: "Runs specify → plan → tasks → review → implement with review gates"
 
@@ -677,6 +677,16 @@ steps:
     input:
       args: "{{ inputs.spec }}"
 
+  - id: run-info
+    type: shell
+    run: "specify workflow status {{ context.run_id }} --json"
+    output_format: json
+
+  - id: feature
+    type: shell
+    run: "specify feature created --since {{ steps.run-info.output.data.created_at }}"
+    output_format: json
+
   - id: review-spec
     type: gate
     message: "Review the generated spec before planning."
@@ -687,7 +697,7 @@ steps:
     command: speckit.plan
     integration: "{{ inputs.integration }}"
     input:
-      args: "{{ inputs.spec }}"
+      args: "{{ steps.feature.output.data.path }}"
 
   - id: review-plan
     type: gate
@@ -699,11 +709,13 @@ steps:
     command: speckit.tasks
     integration: "{{ inputs.integration }}"
     input:
-      args: "{{ inputs.spec }}"
+      args: "{{ steps.feature.output.data.path }}"
 
   - id: fresh-review
     command: speckit.review
     integration: "{{ inputs.integration }}"
+    input:
+      args: "{{ steps.feature.output.data.path }}"
 
   - id: review-findings
     type: gate
@@ -715,14 +727,19 @@ steps:
     command: speckit.implement
     integration: "{{ inputs.integration }}"
     input:
-      args: "{{ inputs.spec }}"
+      args: "{{ steps.feature.output.data.path }}"
 ```
+
+Each command step runs in a new agent session. With the default `context` feature selection, only the `specify` session knows the new feature. The `run-info` and `feature` shell steps find the feature whose `spec.md` changed in this run, with [`specify feature created`](core.md#find-the-created-feature). The workflow passes that folder to `plan`, `tasks`, `fresh-review`, and `implement`. When the `feature` step finds no feature or more than one, the run fails at that step and runs no later command.
 
 This produces the following execution flow:
 
 ```mermaid
 flowchart TB
-    A["specify<br/>(command)"] --> B{"review-spec<br/>(gate)"}
+    A["specify<br/>(command)"] --> R["run-info<br/>(shell)"]
+    R --> S["feature<br/>(shell)"]
+    S -- one feature --> B{"review-spec<br/>(gate)"}
+    S -- none or several --> X0["⏹ Fail"]
     B -- approve --> C["plan<br/>(command)"]
     B -- reject --> X1["⏹ Abort"]
     C --> D{"review-plan<br/>(gate)"}
@@ -734,6 +751,8 @@ flowchart TB
     H -- reject --> X3["⏹ Abort"]
 
     style A fill:#49a,color:#fff
+    style R fill:#694,color:#fff
+    style S fill:#694,color:#fff
     style B fill:#a94,color:#fff
     style C fill:#49a,color:#fff
     style D fill:#a94,color:#fff
@@ -741,6 +760,7 @@ flowchart TB
     style F fill:#49a,color:#fff
     style G fill:#49a,color:#fff
     style H fill:#a94,color:#fff
+    style X0 fill:#999,color:#fff
     style X1 fill:#999,color:#fff
     style X2 fill:#999,color:#fff
     style X3 fill:#999,color:#fff
