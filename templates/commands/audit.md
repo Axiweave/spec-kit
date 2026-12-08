@@ -123,6 +123,8 @@ A requirement is **current** unless a source states in words that it is replaced
 
 When you can start subagents, give each subagent one group. Give it the boundaries of this command, the requirement references and full text of its group, its code paths, the checkout states, the authority results, and the [Findings](#findings) rules. A subagent returns findings only. When you cannot start subagents, check the groups one after another.
 
+A subagent that fails, stops at a timeout, or returns no result did not check its group. Start it once more with the same brief. When it fails again, list the group in **Coverage** as not checked, with the reason "subagent failed twice". Never count it as a checked group with zero findings.
+
 For each group, reread the full text of only its requirements, then do these checks.
 
 **a. Compare the specs.** For each shared subject, compare the current requirements of the features:
