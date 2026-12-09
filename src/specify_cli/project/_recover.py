@@ -1,7 +1,6 @@
 """Report and restore what a forcibly stopped rename, merge, move, or conversion left behind."""
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import shutil
@@ -26,6 +25,8 @@ _REPORT_ONLY = {"move-recovery": _MOVE_STEPS, "convert-recovery": _CONVERT_STEPS
 def _pid_alive(pid: int) -> bool:
     """Return True while process *pid* runs. Never send a signal: os.kill ends a Windows process."""
     if os.name == "nt":
+        import ctypes  # Windows only: POSIX builds may lack _ctypes.
+
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.OpenProcess.restype = ctypes.c_void_p
         kernel.GetExitCodeProcess.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong))
