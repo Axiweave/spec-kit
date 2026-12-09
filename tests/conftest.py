@@ -169,6 +169,18 @@ def _drop_leaked_integration_method_patches():
 
 
 @pytest.fixture(autouse=True)
+def _strip_pi_env(monkeypatch):
+    """Drop any inherited PI_* vars for every test.
+
+    An omp session exports PI_CODING_AGENT_DIR and PI_CONFIG_DIR. The OMP
+    integration reads them before HOME, so tests run from omp would see and
+    write the developer's real agent directory."""
+    for key in [k for k in os.environ if k.startswith("PI_")]:
+        monkeypatch.delenv(key, raising=False)
+
+
+
+@pytest.fixture(autouse=True)
 def _strip_specify_env(monkeypatch):
     """Drop any inherited SPECIFY_* vars for every test.
 
