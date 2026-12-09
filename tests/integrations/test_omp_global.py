@@ -163,6 +163,7 @@ def test_project_init_refreshes_unedited_launcher_from_an_older_release(tmp_path
 
 def test_global_upgrade_removes_unchanged_launchers_of_removed_core_commands(monkeypatch):
     from specify_cli.integrations.omp import global_commands
+    from specify_cli.workspace import user_data_dir
 
     monkeypatch.setattr(global_commands, "_REMOVED_COMMANDS", {"speckit.taskstoissues", "speckit.oldcheck"})
     current = global_commands._launcher
@@ -184,6 +185,8 @@ def test_global_upgrade_removes_unchanged_launchers_of_removed_core_commands(mon
     assert CORE_COMMANDS | {"speckit.verify.md"} <= files.keys()
     assert files == {name: current(name[:-3]) for name in files}
     # The removed launcher left the manifest, so a new user file with its name is never claimed.
+    record = user_data_dir() / "integrations/omp/global-commands.json"
+    assert "speckit.taskstoissues.md" not in json.loads(record.read_text(encoding="utf-8"))[str(commands.resolve())]
     user_command = commands / "speckit.taskstoissues.md"
     user_command.write_text("Mine now.\n", encoding="utf-8")
     invoke("integration", "uninstall", "omp", "--global")
