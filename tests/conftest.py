@@ -1,5 +1,6 @@
 """Shared test helpers for the Spec Kit test suite."""
 
+import inspect
 import os
 import re
 import shutil
@@ -150,6 +151,21 @@ def _isolate_auth_config(monkeypatch):
     # Also clear the per-process cache so tests that unset _config_override
     # won't see a previously cached real-file result.
     monkeypatch.setattr(_auth_http, "_config_cache", None)
+
+
+@pytest.fixture(autouse=True)
+def _drop_leaked_integration_method_patches():
+    """Remove what undoing ``monkeypatch.setattr(integration, "<method>", ...)`` leaves.
+
+    The undo stores the bound method on the registry singleton, where it
+    shadows every later class-level patch of that method.
+    """
+    from specify_cli.integrations import INTEGRATION_REGISTRY
+
+    for integration in INTEGRATION_REGISTRY.values():
+        for name, value in list(vars(integration).items()):
+            if inspect.ismethod(value) and value.__self__ is integration:
+                delattr(integration, name)
 
 
 @pytest.fixture(autouse=True)
