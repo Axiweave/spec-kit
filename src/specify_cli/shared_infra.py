@@ -246,6 +246,13 @@ def validate_safe_shared_directory(project_path: Path, directory: Path) -> None:
             raise ValueError(f"Shared infrastructure directory escapes project root: {label}") from None
 
 
+def refuse_symlinked_write(root: Path, path: Path) -> None:
+    """Refuse a write to *path* through a symlinked file or parent below *root*."""
+    validate_safe_shared_directory(root, path.parent)
+    if path.is_symlink():
+        raise SymlinkedSharedPathError(f"Refusing to write through symlink: {path}")
+
+
 @contextlib.contextmanager
 def exclusive_project_lock(project_root: Path, lock_name: str, *, context: str):
     """Hold an exclusive inter-process lock on ``.specify/<lock_name>``.

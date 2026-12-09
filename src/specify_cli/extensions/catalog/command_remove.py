@@ -11,6 +11,7 @@ import typer
 from rich.markup import escape as _escape_markup
 
 from .. import _commands
+from ...catalogs import write_catalog_config
 from ...workspace import workspace_root_for
 from . import catalog_app
 from ._helpers import load_catalog_command_config
@@ -60,15 +61,11 @@ def catalog_remove(
 
     if catalogs:
         config["catalogs"] = catalogs
-        config_path.write_text(
-            _commands.yaml.safe_dump(
-                config,
-                default_flow_style=False,
-                sort_keys=False,
-                allow_unicode=True,
-            ),
-            encoding="utf-8",
-        )
+        try:
+            write_catalog_config(specify_dir.parent, config_path, config)
+        except ValueError as error:
+            _commands.console.print(f"[red]Error:[/red] {_escape_markup(str(error))}")
+            raise typer.Exit(1)
     else:
         # The catalog loader rejects an existing config with no entries, so
         # delete the file instead of writing ``catalogs: []``.

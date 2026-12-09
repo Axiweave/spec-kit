@@ -182,14 +182,12 @@ class IntegrationValidationError(IntegrationCatalogError):
 
 def _refuse_symlinked_write(root: Path, path: Path) -> None:
     """Refuse a write to *path* through a symlinked file or parent below *root*."""
-    from ..shared_infra import validate_safe_shared_directory
+    from ..shared_infra import refuse_symlinked_write
 
     try:
-        validate_safe_shared_directory(root, path.parent)
+        refuse_symlinked_write(root, path)
     except ValueError as exc:
         raise IntegrationValidationError(str(exc)) from None
-    if path.is_symlink():
-        raise IntegrationValidationError(f"Refusing to write through symlink: {path}")
 
 
 class IntegrationDescriptorError(Exception):

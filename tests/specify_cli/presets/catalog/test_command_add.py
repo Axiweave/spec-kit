@@ -100,3 +100,32 @@ class TestPresetCatalogAdd:
         assert result.exit_code == 1
         assert "expected a mapping" in result.output
         assert config_path.read_text(encoding="utf-8") == original
+
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ["preset", "catalog", "add", "https://example.com/new.json", "--name", "new"],
+            ["preset", "catalog", "remove", "example"],
+        ],
+    )
+    def test_catalog_mutation_refuses_symlinked_config(self, project_dir, tmp_path, args):
+        from unittest.mock import patch
+
+        from typer.testing import CliRunner
+
+        from specify_cli import app
+
+        outside = tmp_path / "outside.yml"
+        original = yaml.safe_dump({"catalogs": [
+            {"name": "example", "url": "https://example.com/a.json", "priority": 1},
+            {"name": "other", "url": "https://example.com/b.json", "priority": 2},
+        ]})
+        outside.write_text(original, encoding="utf-8")
+        (project_dir / ".specify" / "preset-catalogs.yml").symlink_to(outside)
+
+        with patch.object(Path, "cwd", return_value=project_dir):
+            result = CliRunner().invoke(app, args)
+
+        assert result.exit_code == 1, result.output
+        assert "symlink" in result.output
+        assert outside.read_text(encoding="utf-8") == original

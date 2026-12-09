@@ -26,6 +26,21 @@ class CatalogEntry:
     description: str = ""
 
 
+def write_catalog_config(root: Path, path: Path, config: dict) -> None:
+    """Write a project catalog config file below *root*.
+
+    Raises:
+        ValueError: If the file or a parent below *root* is a symlink.
+    """
+    from .shared_infra import refuse_symlinked_write  # lazy: avoids an import cycle
+
+    refuse_symlinked_write(root, path)
+    path.write_text(
+        yaml.safe_dump(config, default_flow_style=False, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+
+
 class CatalogStackBase:
     """Base class for ordered catalog-source resolution.
 

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -205,6 +206,29 @@ class TestExtensionCatalogAddIntegrationCLI:
         assert "Invalid catalog config .specify/extension-catalogs.yml" in output
         assert "expected a YAML mapping at the root" in output
         assert "AttributeError" not in output
+
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["extension", "catalog", "add", "https://example.com/new.json", "--name", "new"],
+            ["extension", "catalog", "remove", "example"],
+        ],
+    )
+    def test_extension_catalog_mutation_refuses_symlinked_config(self, tmp_path, argv):
+        project = self._make_project(tmp_path)
+        outside = tmp_path / "outside.yml"
+        original = yaml.safe_dump({"catalogs": [
+            {"name": "example", "url": "https://example.com/a.json", "priority": 1},
+            {"name": "other", "url": "https://example.com/b.json", "priority": 2},
+        ]})
+        outside.write_text(original, encoding="utf-8")
+        (project / ".specify" / "extension-catalogs.yml").symlink_to(outside)
+
+        result = self._invoke(argv, project)
+
+        assert result.exit_code == 1, result.output
+        assert "symlink" in result.output
+        assert outside.read_text(encoding="utf-8") == original
 
     def test_extension_catalog_add_escapes_catalog_name_markup(self, tmp_path):
         project = self._make_project(tmp_path)

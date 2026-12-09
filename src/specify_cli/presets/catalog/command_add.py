@@ -7,6 +7,7 @@ import yaml
 from rich.markup import escape as _escape_markup
 
 from ...terminal import console
+from ...catalogs import write_catalog_config
 from ...workspace import workspace_root_for
 from . import catalog_app
 
@@ -108,12 +109,11 @@ def preset_catalog_add(
     catalogs.append(entry)
 
     config["catalogs"] = catalogs
-    config_path.write_text(
-        yaml.safe_dump(
-            config, default_flow_style=False, sort_keys=False, allow_unicode=True
-        ),
-        encoding="utf-8",
-    )
+    try:
+        write_catalog_config(specify_dir.parent, config_path, config)
+    except ValueError as e:
+        console.print(f"[red]Error:[/red] {_escape_markup(str(e))}")
+        raise typer.Exit(1)
 
     install_label = "install allowed" if install_allowed else "discovery only"
     console.print(
