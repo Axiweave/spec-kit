@@ -11,7 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from tests.parity_helpers import PROJECT_ROOT, install_composition_stack, write_feature_json
+from tests.parity_helpers import (
+    PROJECT_ROOT,
+    install_composition_stack,
+    set_feature_selection,
+    write_feature_json,
+)
 
 PY_DIR = PROJECT_ROOT / "scripts" / "python"
 NON_ASCII_REPO = "proj-日本語"
@@ -65,6 +70,7 @@ def _setup_non_ascii_repo(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     (repo / ".specify").mkdir(parents=True)
     script = _install_python_setup_plan(repo)
     write_feature_json(repo, f"specs/{NON_ASCII_FEATURE}")
+    set_feature_selection(repo)
     feature = repo / "specs" / NON_ASCII_FEATURE
     feature.mkdir(parents=True)
     templates = repo / ".specify" / "templates"

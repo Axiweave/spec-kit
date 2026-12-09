@@ -18,6 +18,7 @@ from tests.parity_helpers import (
     PROJECT_ROOT,
     install_composition_stack,
     normalize_status_text,
+    set_feature_selection,
     write_feature_json,
 )
 
@@ -72,6 +73,7 @@ def _setup_non_ascii_repo(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     (repo / ".specify").mkdir(parents=True)
     script = _install_python_setup_tasks(repo)
     write_feature_json(repo, f"specs/{NON_ASCII_FEATURE}")
+    set_feature_selection(repo)
     feature = repo / "specs" / NON_ASCII_FEATURE
     feature.mkdir(parents=True)
     (feature / "spec.md").write_text("# spec\n", encoding="utf-8")
@@ -245,6 +247,7 @@ def test_in_process_main_keeps_ascii_marker_fallback_on_narrow_stream(
     (repo / ".specify").mkdir(parents=True)
     script = _install_python_setup_tasks(repo)
     write_feature_json(repo, "specs/001-my-feature")
+    set_feature_selection(repo)
     feature = repo / "specs" / "001-my-feature"
     feature.mkdir(parents=True)
     (feature / "spec.md").write_text("# spec\n", encoding="utf-8")

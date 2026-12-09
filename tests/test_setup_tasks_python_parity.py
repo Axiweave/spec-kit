@@ -103,6 +103,7 @@ def test_installed_python_json_preserves_stock_tasks_template(
         ],
     )
     assert initialized.exit_code == 0, initialized.output
+    set_feature_selection(project)
     created = run(
         py_cmd(project, "create-new-feature", "--json", "Add user authentication"),
         project,
