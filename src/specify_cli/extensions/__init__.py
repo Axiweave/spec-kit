@@ -57,7 +57,7 @@ from ..integration_state import (
     try_read_integration_json,
 )
 from ..integrations._registration import project_registration
-from ..shared_infra import verify_archive_sha256
+from ..shared_infra import refuse_symlinked_write, verify_archive_sha256
 from ..private_checkout import PrivateModeError
 from ..workspace import is_private, workspace_root_for
 
@@ -5411,6 +5411,8 @@ class ExtensionCatalog(CatalogStackBase):
             # (read-only checkout, permissions) must not fail a fetch whose
             # payload was already fetched and validated.
             try:
+                refuse_symlinked_write(self.project_root, cache_file)
+                refuse_symlinked_write(self.project_root, cache_meta_file)
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(
                     json.dumps(catalog_data, indent=2), encoding="utf-8"
@@ -5425,7 +5427,7 @@ class ExtensionCatalog(CatalogStackBase):
                     ),
                     encoding="utf-8",
                 )
-            except OSError:
+            except (OSError, ValueError):
                 pass  # Cache is best-effort; proceed with fetched data
 
             return catalog_data
@@ -5607,6 +5609,8 @@ class ExtensionCatalog(CatalogStackBase):
             # is best-effort: an unwritable cache dir must not abort a
             # fetch whose payload was already fetched and validated.
             try:
+                refuse_symlinked_write(self.project_root, self.cache_file)
+                refuse_symlinked_write(self.project_root, self.cache_metadata_file)
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 self.cache_file.write_text(
                     json.dumps(catalog_data, indent=2), encoding="utf-8"
@@ -5620,7 +5624,7 @@ class ExtensionCatalog(CatalogStackBase):
                 self.cache_metadata_file.write_text(
                     json.dumps(metadata, indent=2), encoding="utf-8"
                 )
-            except OSError:
+            except (OSError, ValueError):
                 pass  # Cache is best-effort; proceed with fetched data
 
             return catalog_data

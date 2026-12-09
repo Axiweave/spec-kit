@@ -6560,6 +6560,40 @@ class TestExtensionCatalog:
             )
             assert catalog._fetch_single_catalog(entry, force_refresh=True) == valid
 
+    def test_fetch_catalog_writes_no_cache_through_symlinked_cache_dir(self, temp_dir):
+        """A cache folder linked outside the project gets no cache files."""
+        from unittest.mock import patch, MagicMock
+
+        catalog = self._make_catalog(temp_dir)
+        outside = temp_dir / "outside-cache"
+        outside.mkdir()
+        catalog.cache_dir.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            catalog.cache_dir.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("Directory symlinks unavailable")
+        valid = {
+            "schema_version": "1.0",
+            "extensions": {"foo": {"name": "Foo", "version": "1.0.0"}},
+        }
+
+        def make_response():
+            mock_response = MagicMock()
+            mock_response.read.side_effect = io.BytesIO(json.dumps(valid).encode()).read
+            mock_response.__enter__ = lambda s: s
+            mock_response.__exit__ = MagicMock(return_value=False)
+            mock_response.geturl.return_value = "https://example.com/catalog.json"
+            return mock_response
+
+        entry = CatalogEntry(
+            url="https://example.com/catalog.json", name="default", priority=1, install_allowed=True,
+        )
+        with patch.object(catalog, "_open_url", side_effect=lambda *a, **kw: make_response()):
+            assert catalog.fetch_catalog(force_refresh=True) == valid
+            assert catalog._fetch_single_catalog(entry, force_refresh=True) == valid
+
+        assert list(outside.iterdir()) == []
+
     def test_get_merged_extensions_skips_non_mapping_entries(self, temp_dir):
         """Per-entry guard: one malformed entry shouldn't poison the merge.
 

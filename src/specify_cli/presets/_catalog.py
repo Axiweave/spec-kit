@@ -21,6 +21,7 @@ from ..download_security import (
 )
 from ._catalog_versions import available_versions, select_release
 from ._manifest import PresetError, PresetValidationError
+from ..shared_infra import refuse_symlinked_write
 from ..workspace import workspace_root_for
 
 
@@ -528,6 +529,8 @@ class PresetCatalog:
             # a ``PresetError`` for a payload that was already fetched
             # and validated.
             try:
+                refuse_symlinked_write(self.project_root, cache_file)
+                refuse_symlinked_write(self.project_root, metadata_file)
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(
                     json.dumps(catalog_data, indent=2), encoding="utf-8"
@@ -539,7 +542,7 @@ class PresetCatalog:
                 metadata_file.write_text(
                     json.dumps(metadata, indent=2), encoding="utf-8"
                 )
-            except OSError:
+            except (OSError, ValueError):
                 pass  # Cache is best-effort; proceed with fetched data
 
             return catalog_data
@@ -724,6 +727,8 @@ class PresetCatalog:
             # must not be re-raised as a ``PresetError`` for a payload
             # that was already fetched and validated.
             try:
+                refuse_symlinked_write(self.project_root, self.cache_file)
+                refuse_symlinked_write(self.project_root, self.cache_metadata_file)
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 self.cache_file.write_text(
                     json.dumps(catalog_data, indent=2), encoding="utf-8"
@@ -736,7 +741,7 @@ class PresetCatalog:
                 self.cache_metadata_file.write_text(
                     json.dumps(metadata, indent=2), encoding="utf-8"
                 )
-            except OSError:
+            except (OSError, ValueError):
                 pass  # Cache is best-effort; proceed with fetched data
 
             return catalog_data
