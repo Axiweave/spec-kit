@@ -16,6 +16,7 @@ import stat
 import pytest
 import tempfile
 import shutil
+import warnings
 import yaml
 from pathlib import Path
 from typing import Any
@@ -3954,11 +3955,15 @@ def test_symlinked_skills_dir_outside_project_gets_no_writes(project_dir, temp_d
     (ext / "references/r.md").write_text("package")
     manager = ExtensionManager(project_dir)
 
-    with pytest.warns(UserWarning, match=r"Skipping claude commands: \.claude/skills is a symlink"):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         manager.install_from_directory(ext, "0.1.0")
 
     assert list(outside.iterdir()) == []
     assert "claude" not in manager.registry.get("test-ext")["registered_commands"]
+    assert any(
+        "Skipping claude commands: .claude/skills is a symlink" in str(w.message) for w in caught
+    )
 
     user_skill = outside / "speckit-test-ext-hello/SKILL.md"
     user_skill.parent.mkdir()
@@ -3984,12 +3989,16 @@ def test_symlinked_copilot_prompts_dir_outside_project_gets_no_writes(project_di
         pytest.skip("Directory symlinks unavailable")
     manager = ExtensionManager(project_dir)
 
-    with pytest.warns(UserWarning, match=r"Skipping copilot commands: \.github/prompts is a symlink"):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         manager.install_from_directory(_create_extension_dir(temp_dir), "0.1.0")
 
     assert list(outside.iterdir()) == []
     assert list((project_dir / ".github/agents").iterdir()) == []
     assert "copilot" not in manager.registry.get("test-ext")["registered_commands"]
+    assert any(
+        "Skipping copilot commands: .github/prompts is a symlink" in str(w.message) for w in caught
+    )
 
     user_prompt = outside / "speckit.test-ext.hello.prompt.md"
     user_prompt.write_text("user prompt")
