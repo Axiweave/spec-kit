@@ -126,6 +126,6 @@ class TestPresetCatalogAdd:
         with patch.object(Path, "cwd", return_value=project_dir):
             result = CliRunner().invoke(app, args)
 
+        assert outside.read_text(encoding="utf-8") == original
         assert result.exit_code == 1, result.output
         assert "symlink" in result.output
-        assert outside.read_text(encoding="utf-8") == original

@@ -226,9 +226,9 @@ class TestExtensionCatalogAddIntegrationCLI:
 
         result = self._invoke(argv, project)
 
+        assert outside.read_text(encoding="utf-8") == original
         assert result.exit_code == 1, result.output
         assert "symlink" in result.output
-        assert outside.read_text(encoding="utf-8") == original
 
     def test_extension_catalog_add_escapes_catalog_name_markup(self, tmp_path):
         project = self._make_project(tmp_path)
