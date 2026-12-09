@@ -3954,7 +3954,8 @@ def test_symlinked_skills_dir_outside_project_gets_no_writes(project_dir, temp_d
     (ext / "references/r.md").write_text("package")
     manager = ExtensionManager(project_dir)
 
-    manager.install_from_directory(ext, "0.1.0")
+    with pytest.warns(UserWarning, match=r"Skipping claude commands: \.claude/skills is a symlink"):
+        manager.install_from_directory(ext, "0.1.0")
 
     assert list(outside.iterdir()) == []
     assert "claude" not in manager.registry.get("test-ext")["registered_commands"]
@@ -3983,7 +3984,8 @@ def test_symlinked_copilot_prompts_dir_outside_project_gets_no_writes(project_di
         pytest.skip("Directory symlinks unavailable")
     manager = ExtensionManager(project_dir)
 
-    manager.install_from_directory(_create_extension_dir(temp_dir), "0.1.0")
+    with pytest.warns(UserWarning, match=r"Skipping copilot commands: \.github/prompts is a symlink"):
+        manager.install_from_directory(_create_extension_dir(temp_dir), "0.1.0")
 
     assert list(outside.iterdir()) == []
     assert list((project_dir / ".github/agents").iterdir()) == []

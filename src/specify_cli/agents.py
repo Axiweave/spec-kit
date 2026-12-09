@@ -40,6 +40,16 @@ def _build_agent_configs() -> dict[str, Any]:
     return configs
 
 
+class SymlinkedAgentDirError(ValueError):
+    """Raised when a project agent directory is a symlink or sits below one."""
+
+
+def _warn_symlinked_agent_dir(agent_name: str, exc: SymlinkedAgentDirError) -> None:
+    import warnings
+
+    warnings.warn(f"Skipping {agent_name} commands: {exc}", stacklevel=3)
+
+
 class CommandRegistrar:
     """Handles registration of commands with AI agents.
 
@@ -740,15 +750,22 @@ class CommandRegistrar:
         ``~/.hermes/skills``, are not checked here.
 
         Raises:
-            ValueError: If the directory or a parent below the project is a
-                symlink, or it resolves outside the project.
+            SymlinkedAgentDirError: If the directory or a parent below the
+                project is a symlink.
+            ValueError: If the directory resolves outside the project or a
+                parent is not a directory.
         """
-        from .shared_infra import validate_safe_shared_directory
+        from .shared_infra import SymlinkedSharedPathError, validate_safe_shared_directory
 
         root = Path(os.path.abspath(project_root))
         target = Path(os.path.abspath(directory))
         if target.is_relative_to(root):
-            validate_safe_shared_directory(root, target)
+            try:
+                validate_safe_shared_directory(root, target)
+            except SymlinkedSharedPathError:
+                raise SymlinkedAgentDirError(
+                    f"{target.relative_to(root).as_posix()} is a symlink or sits below one"
+                ) from None
 
     @staticmethod
     def _is_safe_command_name(name: str) -> bool:
@@ -1557,6 +1574,9 @@ class CommandRegistrar:
                     results[agent_name] = registered
             except PrivateModeError:
                 raise
+            except SymlinkedAgentDirError as exc:
+                _warn_symlinked_agent_dir(agent_name, exc)
+                continue
             except ValueError:
                 continue
             except OSError:
@@ -1652,6 +1672,9 @@ class CommandRegistrar:
                         results[agent_name] = registered
                 except PrivateModeError:
                     raise
+                except SymlinkedAgentDirError as exc:
+                    _warn_symlinked_agent_dir(agent_name, exc)
+                    continue
                 except ValueError:
                     continue
         return results
