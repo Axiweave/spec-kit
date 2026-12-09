@@ -272,7 +272,8 @@ def test_preflight_dry_run_changes_nothing_and_lists_private_targets(tmp_path, i
     assert ".specify/project.json" in planned
     assert f".specify/integrations/{key}.manifest.json" in planned
     assert not {".claude/settings.json", ".vscode/settings.json"} & set(planned)
-    if mode == "link" and key != "hermes":  # Hermes installs its skills in the home directory.
+    # Hermes installs its skills in the home directory. "none" writes no agent files.
+    if mode == "link" and key not in {"hermes", "none"}:
         assert any("external" in path for path in planned), planned
         if key != "generic":  # Preset registration has no command directory for generic.
             assert any("team" in path and "review" in path for path in planned), planned
