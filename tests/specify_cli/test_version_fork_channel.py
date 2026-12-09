@@ -1,5 +1,6 @@
 """`specify self upgrade` / `self check` must use the Axiweave fork, not upstream."""
 
+import sys
 import urllib.error
 from unittest.mock import patch
 
@@ -37,7 +38,7 @@ def _flat_output(result) -> str:
 def test_upgrade_without_tag_reports_fork_has_no_release(uv_tool_argv0, clean_environ):
     with patch(
         "specify_cli.authentication.http.urllib.request.urlopen", side_effect=_not_found
-    ) as mock_urlopen, patch("specify_cli._version.shutil.which", return_value="uv"), patch(
+    ) as mock_urlopen, patch("specify_cli._version.shutil.which", return_value=sys.executable), patch(
         "specify_cli._version.subprocess.run"
     ) as mock_run, patch("specify_cli._version._get_installed_version", return_value="1.0.13.dev0"):
         result = runner.invoke(app, ["self", "upgrade"])
@@ -66,7 +67,7 @@ def test_check_without_fork_release_gives_install_command(clean_environ):
 
 
 def test_dry_run_tag_targets_fork(uv_tool_argv0, clean_environ):
-    with patch("specify_cli._version.shutil.which", return_value="uv"), patch(
+    with patch("specify_cli._version.shutil.which", return_value=sys.executable), patch(
         "specify_cli._version._get_installed_version", return_value="1.0.13.dev0"
     ):
         result = runner.invoke(app, ["self", "upgrade", "--dry-run", "--tag", "v1.0.13"])
@@ -78,7 +79,7 @@ def test_dry_run_tag_targets_fork(uv_tool_argv0, clean_environ):
 def test_missing_fork_tag_explains_failed_install(uv_tool_argv0, clean_environ):
     with patch(
         "specify_cli.authentication.http.urllib.request.urlopen", side_effect=_not_found
-    ) as mock_urlopen, patch("specify_cli._version.shutil.which", return_value="uv"), patch(
+    ) as mock_urlopen, patch("specify_cli._version.shutil.which", return_value=sys.executable), patch(
         "specify_cli._version.subprocess.run", side_effect=[_completed_process(1)]
     ), patch("specify_cli._version._get_installed_version", return_value="1.0.12"):
         result = runner.invoke(app, ["self", "upgrade", "--tag", "v1.0.13"])
@@ -118,7 +119,7 @@ def test_unconfirmed_tag_failure_does_not_claim_tag_is_missing(
 ):
     with patch(
         "specify_cli.authentication.http.urllib.request.urlopen", side_effect=lookup
-    ) as mock_urlopen, patch("specify_cli._version.shutil.which", return_value="uv"), patch(
+    ) as mock_urlopen, patch("specify_cli._version.shutil.which", return_value=sys.executable), patch(
         "specify_cli._version.subprocess.run", side_effect=[_completed_process(1)]
     ), patch("specify_cli._version._get_installed_version", return_value="1.0.12"):
         result = runner.invoke(app, ["self", "upgrade", "--tag", "v1.0.13"])
