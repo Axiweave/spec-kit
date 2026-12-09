@@ -14,6 +14,9 @@ _COMMAND_NAME = re.compile(r"speckit\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*")
 _PROFILE_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 _RESERVED_PROFILE = re.compile(r"(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?", re.I)
 SETUP_COMMAND = "speckit.init"  # The specify-init skill as a command. It works outside a project.
+# Upgrade cannot resolve extension or preset names without a project, and extension aliases are free-form.
+# ponytail: so it prunes only these known removed core names. Add each future core removal here.
+_REMOVED_COMMANDS = frozenset({"speckit.taskstoissues"})  # Upstream #5053.
 
 
 def _profile(value: str) -> str:
@@ -133,13 +136,14 @@ def install_global_commands(names: Iterable[str] | None = None, *, upgrade: bool
     """Install shared launchers and return the edited or unowned paths that were skipped.
 
     Install and upgrade refresh unchanged managed files and keep edited ones.
-    Install refuses unmanaged names. Upgrade skips them.
+    Install refuses unmanaged names. Upgrade skips them and removes unchanged launchers of removed commands.
     """
     directory = command_directory()
     data, files = _manifest(directory)
     selected = list(names) if names is not None else _default_names()
+    retired = [name for name in files if name[:-3] in _REMOVED_COMMANDS] if upgrade else []
     if upgrade:
-        selected.extend(name[:-3] for name in files)
+        selected.extend(name[:-3] for name in files if name not in retired)
     for name in selected:
         if not isinstance(name, str) or not _COMMAND_NAME.fullmatch(name):
             raise ValueError(f"Invalid global OMP command name: {name!r}")
@@ -174,6 +178,9 @@ def install_global_commands(names: Iterable[str] | None = None, *, upgrade: bool
                 written.append((path, previous))
                 handle.write(content)
             updated[path.name] = hashlib.sha256(content).hexdigest()
+        if retired:
+            _, conflicts, updated = _remove_unchanged(directory, updated, retired)
+            skipped.extend(conflicts)
         if updated != files:
             _save_manifest(data, directory, updated)
     except Exception:
@@ -186,24 +193,30 @@ def install_global_commands(names: Iterable[str] | None = None, *, upgrade: bool
     return skipped
 
 
-def uninstall_global_commands() -> tuple[list[Path], list[Path]]:
-    """Remove only unchanged managed launchers in the active command directory."""
-    directory = command_directory()
-    data, files = _manifest(directory)
+def _remove_unchanged(directory: Path, files: dict[str, str], names: Iterable[str]) -> tuple[list[Path], list[Path], dict[str, str]]:
+    """Delete the unchanged managed launchers in *names*. Return the removed, the kept edited, and the files still owned."""
     removed, conflicts = [], []
     remaining = dict(files)
-    for name, digest in files.items():
+    for name in names:
         path = directory / name
         if path.is_symlink() or (path.exists() and not path.is_file()):
             conflicts.append(path)
         elif not path.exists():
             remaining.pop(name)
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != files[name]:
             conflicts.append(path)
         else:
             path.unlink()
             removed.append(path)
             remaining.pop(name)
+    return removed, conflicts, remaining
+
+
+def uninstall_global_commands() -> tuple[list[Path], list[Path]]:
+    """Remove only unchanged managed launchers in the active command directory."""
+    directory = command_directory()
+    data, files = _manifest(directory)
+    removed, conflicts, remaining = _remove_unchanged(directory, files, files)
     if remaining != files:
         _save_manifest(data, directory, remaining)
     return removed, conflicts

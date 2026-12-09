@@ -161,6 +161,35 @@ def test_project_init_refreshes_unedited_launcher_from_an_older_release(tmp_path
     assert files == {name: current(name[:-3]) for name in files}
 
 
+def test_global_upgrade_removes_unchanged_launchers_of_removed_core_commands(monkeypatch):
+    from specify_cli.integrations.omp import global_commands
+
+    monkeypatch.setattr(global_commands, "_REMOVED_COMMANDS", {"speckit.taskstoissues", "speckit.oldcheck"})
+    current = global_commands._launcher
+    monkeypatch.setattr(global_commands, "_launcher", lambda name: b"old release\n")
+    succeed("integration", "install", "omp", "--global")
+    # An extension alias has no extension shape, but its command still exists in its project.
+    global_commands.install_global_commands(["speckit.taskstoissues", "speckit.oldcheck", "speckit.verify"])
+    monkeypatch.setattr(global_commands, "_launcher", current)
+    commands = default_commands()
+    edited = commands / "speckit.oldcheck.md"
+    edited.write_bytes(b"old release\nMy edit.\n")
+
+    result = succeed("integration", "upgrade", "omp", "--global")
+
+    files = command_files(commands)
+    assert "speckit.taskstoissues.md" not in files
+    assert files.pop(edited.name) == b"old release\nMy edit.\n"
+    assert edited.name in re.sub(r"[\s\u2500-\u257f]", "", result.output)
+    assert CORE_COMMANDS | {"speckit.verify.md"} <= files.keys()
+    assert files == {name: current(name[:-3]) for name in files}
+    # The removed launcher left the manifest, so a new user file with its name is never claimed.
+    user_command = commands / "speckit.taskstoissues.md"
+    user_command.write_text("Mine now.\n", encoding="utf-8")
+    invoke("integration", "uninstall", "omp", "--global")
+    assert command_files(commands) == {edited.name: b"old release\nMy edit.\n", user_command.name: b"Mine now.\n"}
+
+
 
 def test_conflicting_user_command_is_never_claimed_or_removed():
     commands = default_commands()

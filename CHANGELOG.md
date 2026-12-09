@@ -39,6 +39,7 @@
 - Resolve the `github` extension paths from external storage.
 - Install docs: pin a fork commit SHA. The fork publishes no release tags, and mirrored upstream tags hold upstream code. The merge-upstream command fetches upstream tags into `refs/upstream-tags/`.
 - Cherry-pick upstream fixes: the gate prompt, the catalog remove index, catalog cache symlinks, an empty extension catalog configuration, and an empty plan template.
+- `specify integration upgrade omp --global` removes the unchanged shared `speckit.taskstoissues` launcher. Upstream removed that core command, but the upgrade refreshed the launcher, and the launcher then failed in every project. The upgrade keeps an edited launcher and lists it as skipped.
 
 ### Added
 
