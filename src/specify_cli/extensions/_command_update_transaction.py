@@ -85,6 +85,7 @@ def run_update_command(extension: str | None) -> None:
             ) from exc
         hook_executor = HookExecutor(project_root)
         from ..agents import CommandRegistrar as _AgentReg  # used in backup and rollback paths
+        from ..agents import SymlinkedAgentDirError
 
         # UNSET sentinel: backup not yet captured (exception before backup step)
         UNSET = object()
@@ -182,6 +183,18 @@ def run_update_command(extension: str | None) -> None:
                     )
                 original_file.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(backup_file, original_file)
+
+            def is_symlinked_agent_dir(directory):
+                """Return True for an agent folder that is or sits below a project symlink.
+
+                Registration refuses such a folder, so backup and rollback must
+                not read, delete, or rewrite files through it.
+                """
+                try:
+                    _AgentReg._refuse_symlinked_project_dir(project_root, directory)
+                except SymlinkedAgentDirError:
+                    return True
+                return False
 
             def remember_absent_parent_dirs(artifact_path, root_dir):
                 """Remember absent parents a failed renderer may create."""
@@ -323,6 +336,8 @@ def run_update_command(extension: str | None) -> None:
                         for dir_index, target_dir in enumerate(
                             dirs_to_backup
                         ):
+                            if is_symlinked_agent_dir(target_dir):
+                                continue
                             if agent_config.get("extension") == "/SKILL.md":
                                 backup_extension_skills(
                                     names_to_backup, skills_dir=target_dir, native=True,
@@ -362,6 +377,8 @@ def run_update_command(extension: str | None) -> None:
                             prompts_dir = (
                                 project_root / ".github" / "prompts"
                             )
+                            if is_symlinked_agent_dir(prompts_dir):
+                                continue
                             prompt_file = (
                                 prompts_dir / f"{cmd_name}.prompt.md"
                             )
@@ -438,6 +455,8 @@ def run_update_command(extension: str | None) -> None:
                         commands_dir,
                     ) in manager._command_registration_targets().items():
                         agent_config = registrar.AGENT_CONFIGS[agent_name]
+                        if is_symlinked_agent_dir(commands_dir):
+                            continue
                         for command_name in new_command_names:
                             output_name = _AgentReg.compute_output_name(
                                 agent_name, command_name, agent_config
@@ -472,6 +491,8 @@ def run_update_command(extension: str | None) -> None:
                                 prompts_dir = (
                                     project_root / ".github" / "prompts"
                                 )
+                                if is_symlinked_agent_dir(prompts_dir):
+                                    continue
                                 prompt_file = (
                                     prompts_dir / f"{command_name}.prompt.md"
                                 )
@@ -761,6 +782,8 @@ def run_update_command(extension: str | None) -> None:
                             commands_dir = _AgentReg._resolve_agent_dir(
                                 agent_name, agent_config, project_root
                             )
+                            if is_symlinked_agent_dir(commands_dir):
+                                continue
 
                             for cmd_name in cmd_names:
                                 output_name = _AgentReg.compute_output_name(agent_name, cmd_name, agent_config)
@@ -771,7 +794,10 @@ def run_update_command(extension: str | None) -> None:
 
                                 # Also handle copilot prompt files
                                 if agent_name == "copilot":
-                                    prompt_file = project_root / ".github" / "prompts" / f"{cmd_name}.prompt.md"
+                                    prompts_dir = project_root / ".github" / "prompts"
+                                    if is_symlinked_agent_dir(prompts_dir):
+                                        continue
+                                    prompt_file = prompts_dir / f"{cmd_name}.prompt.md"
                                     if prompt_file.exists() and str(prompt_file) not in backed_up_command_files:
                                         prompt_file.unlink()
                     except KeyError:

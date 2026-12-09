@@ -1719,6 +1719,61 @@ def test_extension_update_restores_command_symlinks(
     assert not prompts_dir.exists()
 
 
+def test_extension_update_rollback_leaves_symlinked_agent_dir_target_alone(
+    project_dir, tmp_path, monkeypatch
+):
+    """Backup and rollback never read or rewrite files through a linked agent folder."""
+    import os
+
+    monkeypatch.chdir(project_dir)
+    (project_dir / ".specify" / "init-options.json").write_text(
+        '{"ai":"gemini","ai_skills":false}', encoding="utf-8"
+    )
+    (project_dir / ".specify" / "extensions.yml").write_text(
+        yaml.safe_dump({"installed": ["test-ext"], "hooks": {}})
+    )
+    outside = tmp_path / "outside-commands"
+    outside.mkdir()
+    outside_file = outside / "speckit.test-ext.run.toml"
+    outside_file.write_text("USER OUTSIDE", encoding="utf-8")
+    inode = outside_file.stat().st_ino
+    (project_dir / ".gemini").mkdir()
+    try:
+        (project_dir / ".gemini" / "commands").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Directory symlinks unavailable")
+    _stub_available_update(
+        monkeypatch,
+        {
+            "version": "1.0.0",
+            "enabled": True,
+            "registered_commands": {"gemini": ["speckit.test-ext.run"]},
+        },
+    )
+    mock_zip = project_dir / "mock.zip"
+    _write_update_zip(mock_zip)
+    monkeypatch.setattr(ExtensionCatalog, "download_extension", lambda self, ext_id: mock_zip)
+    monkeypatch.setattr(ExtensionManager, "remove", lambda self, ext_id, keep_config=False: None)
+
+    backup_files = []
+
+    def fail_install(*args, **kwargs):
+        for backup in _update_backup_dirs(project_dir):
+            backup_files.extend(p.name for p in backup.rglob("*") if p.is_file())
+        raise RuntimeError("install failed after removal")
+
+    monkeypatch.setattr(ExtensionManager, "install_from_zip", fail_install)
+
+    result = runner.invoke(app, ["extension", "update", "test-ext"], obj={"project_root": project_dir})
+
+    assert result.exit_code == 1
+    assert outside_file.read_text(encoding="utf-8") == "USER OUTSIDE"
+    assert outside_file.stat().st_ino == inode
+    assert "speckit.test-ext.run.toml" not in backup_files
+    assert "Rolling back" in result.output
+    assert os.listdir(outside) == ["speckit.test-ext.run.toml"]
+
+
 def test_extension_update_rejects_symlinked_copilot_prompt_before_removal(
     project_dir, monkeypatch
 ):
